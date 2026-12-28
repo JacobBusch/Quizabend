@@ -2,6 +2,6 @@
    Was damit möglich ist, regeln die Zugriffsregeln in supabase/schema.sql.
    Niemals den geheimen Schlüssel (secret / service_role) eintragen. */
 window.QUIZ_CONFIG = {
-  url: "",
-  key: ""
+  url: "https://tetzmskcobfzlhsccwzm.supabase.co",
+  key: "sb_publishable_gNKS-ZQXgVRe24IsXmtCxg_QRxcuVjl"
 };
