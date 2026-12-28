@@ -2905,11 +2905,13 @@ function startRemote(fresh) {
   }
   if (remote) { if (remote.secret === secret) return; remote.line.leave(); }
   const me = remote = { secret, linked: false, line: null };
-  me.line = cloud.remoteLine(secret, "h", m => { if (remote !== me) return; if (m) onRemoteCommand(m); else pushRemote(true); }, on => {
+  const link = on => {
     if (remote !== me || me.linked === on) return;
     me.linked = on; if (on) remoteQr = false;
     if (view.name === "quiz") softRender(); pushRemote(true);
-  });
+  };
+  /* a command proves the connection, even before the list of connected devices has arrived */
+  me.line = cloud.remoteLine(secret, "h", m => { if (remote !== me) return; if (m) { link(true); onRemoteCommand(m); } else pushRemote(true); }, link);
 }
 function pushRemote(force) {
   if (!remote) return;
@@ -3026,7 +3028,7 @@ function openRemote(secret) {
   setTimeout(() => { if (!me.st) { me.slow = true; softRender(); } }, 6000);
   me.line = cloud.remoteLine(secret, "l", m => {
     if (!m) { me.line.send({ c: "hallo" }); return; }
-    clearTimeout(me.wait); const moved = !me.st || me.st.i !== m.i || me.st.on !== m.on;
+    me.linked = true; clearTimeout(me.wait); const moved = !me.st || me.st.i !== m.i || me.st.on !== m.on;
     me.st = m; if (moved) { if (isEditing()) document.activeElement.blur(); render(); window.scrollTo(0, 0); } else softRender();
   }, on => { if (me.linked === on) return; me.linked = on; if (on) me.line.send({ c: "hallo" }); softRender(); });
   keepAwake(true); render();
