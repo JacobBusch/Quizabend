@@ -601,7 +601,7 @@ function normQuiz(q) {
     pointsPerCat: num(q.pointsPerCat) || 10, createdAt: Number(q.createdAt) || 0,
     teams: (Array.isArray(q.teams) ? q.teams : []).filter(t => t && t.id).map(t => Object.assign({ id: String(t.id), name: String(t.name ?? ""), color: String(t.color || COLORS[0]) }, Array.isArray(t.m) ? { m: t.m.map(String) } : null)), lot: normLot(q.lot),
     scores: (q.scores && typeof q.scores === "object" && !Array.isArray(q.scores)) ? clone(q.scores) : {},
-    marks: normMarks(q.marks), auto: normMarks(q.auto), autoCheck: q.autoCheck !== false, bar: q.bar === true, solo: q.solo === true, draws: normDraws(q.draws), results: normResults(q.results), picks: normResults(q.picks), brackets: normBrackets(q.brackets), league: normLeague(q.league), tiebreak: normTiebreak(q.tiebreak), guesses: normGuesses(q.guesses),
+    marks: normMarks(q.marks), auto: normMarks(q.auto), autoCheck: q.autoCheck !== false, songLinks: q.songLinks === true, bar: q.bar === true, solo: q.solo === true, draws: normDraws(q.draws), results: normResults(q.results), picks: normResults(q.picks), brackets: normBrackets(q.brackets), league: normLeague(q.league), tiebreak: normTiebreak(q.tiebreak), guesses: normGuesses(q.guesses),
     placePts: (Array.isArray(q.placePts) && q.placePts.length ? q.placePts : PLACE_PTS).slice(0, 20).map(v => Math.max(0, num(v))) };
 }
 /* Teams drawn once for the whole quiz: who plays, how large the teams should be, and the
@@ -1494,7 +1494,7 @@ function exportText(cats) {
     for (const q of c.questions) {
       if (q.type === "music") {
         out.push("Song (" + fmt(q.part) + "):" + (q.text.trim() ? " " + oneLine(q.text) : ""));
-        out.push("Interpret: " + q.artist); out.push("Titel: " + q.title);
+        out.push("Interpret: " + q.artist); out.push("Titel: " + q.title); if (q.link.trim()) out.push("Link: " + oneLine(q.link));
       } else if (q.type === "translate") {
         out.push("Übersetzung (" + fmt(q.points) + "): " + oneLine(q.text));
         if (q.lang) out.push("Sprache: " + q.lang);
@@ -1775,6 +1775,9 @@ function qCard(cat, q, i, touch) {
     body.push(factField);
   } else if (q.type === "music") {
     body.push(h("div", { class: "grid2" }, field("Interpret", inp("artist", "z. B. Nena", { class: "input focus-first" })), field("Titel", inp("title", "z. B. 99 Luftballons"))));
+    const linkNote = h("p", { class: "note", role: "status" }), checkLink = () => { linkNote.textContent = !q.link.trim() ? "In Spotify beim Song auf „Teilen“ und „Link kopieren“ tippen und hier einfügen." : songUrl(q) ? "✓ Spotify-Song erkannt." : "Das ist kein Link zu einem einzelnen Spotify-Song."; };
+    const linkIn = inp("link", "https://open.spotify.com/track/…", { class: "input", inputmode: "url", autocapitalize: "off" }); linkIn.addEventListener("input", checkLink); checkLink();
+    body.push(field("Spotify-Link (optional)", linkIn), linkNote);
     body.push(field("Text auf der Folie (optional)", inp("text", "Welcher Song läuft hier?")));
     body.push(factField);
   } else if (q.type === "sort") {
@@ -2637,6 +2640,13 @@ function matchText(typed, solution, byLastName) {
   const got = options.map(rate);
   return got.includes("yes") ? "yes" : got.includes("check") ? "check" : "no";
 }
+/* Link to a song on Spotify, without the tracking part; "" for anything else */
+function songUrl(q) {
+  if (q.type !== "music") return "";
+  const t = q.link.trim(), m = /^(?:https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/|spotify:track:)([A-Za-z0-9]{10,40})(?:[?#/].*)?$/i.exec(t);
+  if (m) return "https://open.spotify.com/track/" + m[1];
+  return /^https:\/\/spotify\.link\/[A-Za-z0-9]+$/.test(t) ? t : "";
+}
 /* { pts: the points that are certain, state: "yes" | "part" | "no" | "check" } */
 function checkAnswer(q, e) {
   const max = qPoints(q);
@@ -2772,7 +2782,7 @@ function pubQ(q, k) {
   if (q.type === "mc") o.opts = q.options.slice();
   if (q.type === "sort") { o.items = shuffled(q).map((x, p) => ({ l: SL[p], t: x.it.text })); o.per = q.per; }
   if (q.type === "image") { o.parts = q.parts.length; if (!o.text) o.text = q.images.length > 1 ? "Welche zwei sind hier ineinander gemischt?" : "Wen oder was seht ihr hier?"; }
-  if (q.type === "music") { o.part = q.part; if (!o.text) o.text = "Welcher Song läuft hier?"; }
+  if (q.type === "music") { o.part = q.part; if (!o.text) o.text = "Welcher Song läuft hier?"; if (cur.quiz.songLinks && songUrl(q)) o.song = songUrl(q); }
   if (q.type === "translate") o.lang = q.lang.trim();
   return o;
 }
@@ -2797,6 +2807,12 @@ function publishLive(s) {
   cur.liveSent = key; d.at = Date.now(); cur.live = d;
   const qid = quiz.id, snap = clone(d), room = cur.room;
   queueWrite("live:" + qid, async () => { await dbRef.doc("live/" + qid).set(snap); if (room) room.news(); });
+}
+/* Adds or removes the song links in questions that are already on the phones */
+function republish() {
+  const qs = allQs();
+  if (cur.live && Array.isArray(cur.live.qs)) cur.live = Object.assign({}, cur.live, { qs: cur.live.qs.map((o, k) => qs.has(o.id) ? pubQ(qs.get(o.id).q, k) : o) });
+  publishLive(null);
 }
 function lockFor(s) {
   if (!s.c) return;
@@ -2882,6 +2898,9 @@ function playSection(q) {
         h("p", null, "In der Präsentation öffnest du unten „Antworten“. Bei der Lösung siehst du dort, was jedes Team geschrieben hat, und kannst die Punkte ändern."),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: q.autoCheck, onchange: e => { q.autoCheck = e.target.checked; saveQuizSoon(0); } }),
           h("span", null, "Antworten automatisch prüfen und Punkte eintragen")),
+        cur.cats.some(c => c.questions.some(songUrl)) ? [h("label", { class: "check" }, h("input", { type: "checkbox", checked: q.songLinks, onchange: e => { q.songLinks = e.target.checked; saveQuizSoon(0); republish(); } }),
+          h("span", null, "Online-Quiz: Songs auf den Handys der Mitspieler über Spotify abspielen")),
+          h("p", { class: "note" }, "Auf den Handys erscheint bei Songs mit Spotify-Link ein Play-Knopf. In Spotify sind Interpret und Titel zu sehen, das geht also nur auf Vertrauen.")] : null,
         h("p", { class: "note" }, "Kleine Tippfehler zählen als richtig. Bei unklaren Antworten steht „bitte prüfen“, dann entscheidest du."),
         h("p", { class: "note" }, "Niemand braucht dafür ein Konto. Wer den Link hat, kann mitspielen."),
         h("p", { class: "note link-line" }, url),
@@ -2966,7 +2985,7 @@ function remoteState() {
     add(numberWord(q), q.text || (q.type === "music" ? "Welcher Song läuft hier?" : q.type === "image" ? "Bild auf dem großen Bildschirm" : ""));
     if (q.type === "mc") add("Antworten", q.options.map((o, k) => o.trim() ? LETTERS[k] + ": " + o : "").filter(Boolean).join("\n"));
     if (q.type === "translate") { add("Zum Vorlesen" + (q.lang.trim() ? " (" + q.lang.trim() + ")" : ""), q.foreign); add("Deutsches Original", q.original); }
-    add("Lösung", solutionText(q), true); add("Punkte", ptsLabel(max) + (q.rule ? ", " + q.rule : "")); add("Fun Fact", q.fact);
+    d.song = songUrl(q); add("Lösung", solutionText(q), true); add("Punkte", ptsLabel(max) + (q.rule ? ", " + q.rule : "")); add("Fun Fact", q.fact);
     d.q = q.id; d.locked = cur.locked.has(q.id);
     d.teams = quiz.teams.map(t => { const e = (cur.answers[t.id] || {})[q.id], mk = (marks[t.id] || {})[q.id];
       return { id: t.id, name: teamName(quiz, t), color: t.color, ans: fmtAns(q, e), vd: verdictOf(q, e), mark: typeof mk === "number" ? mk : null, steps: isA ? markSteps(q).map(v => [v, stepLabel(v, max)]) : [] }; });
@@ -3054,6 +3073,7 @@ function renderRemote() {
   }
   main.append(h("div", { class: "rm-slide", style: "--c:" + d.color + ";--ci:" + inkOn(d.color) }, h("span", null, (d.cat && !d.title.includes(d.cat) ? d.cat + ", " : "") + "Folie " + (d.i + 1) + " von " + d.n), h("strong", null, d.title)));
   if (d.rows.length) main.append(h("section", { class: "card stack" }, d.rows.map(x => h("div", { class: "rm-row" + (x.sol ? " is-sol" : "") }, h("span", null, x.label), h("p", null, x.text)))));
+  if (d.song) main.append(h("a", { class: "btn", href: d.song, target: "_blank", rel: "noopener noreferrer" }, icon("play"), "Song in Spotify öffnen"));
   if (d.teams.length) main.append(h("section", { class: "card" }, h("h2", { class: "h2" }, "Antworten der Teams"), d.teams.map(t => h("div", { class: "rm-team" },
     h("h3", null, h("i", { class: "sc-dot", style: "background:" + t.color }), t.name, t.vd ? h("b", { class: "ad-v v-" + t.vd }, VERDICT[t.vd]) : null),
     h("p", { class: t.ans ? "ad-ans" : "muted-ink" }, t.ans || "noch keine Antwort"),
@@ -3226,6 +3246,8 @@ function plCard(q, isLocked) {
       h("label", { class: "field" }, h("span", null, "Eure Reihenfolge, erstes zuerst"), inp),
       isLocked ? null : h("button", { class: "btn btn-ghost", onclick: () => { v[0] = ""; inp.value = ""; setAns(q.id, v); } }, "Reihenfolge löschen"));
   } else inputs.push(field(0, null));
+  /* only links to Spotify, whatever the live document says */
+  const song = q.type === "music" && /^https:\/\/(open\.spotify\.com\/track|spotify\.link)\/[A-Za-z0-9]+$/.test(q.song || "") ? q.song : "";
   let status = "";
   if (isLocked) status = "Gesperrt, jetzt wird aufgelöst.";
   else if (e) status = (pl.saved[q.id] || 0) >= e.at ? ARRIVED : "Wird übertragen …";
@@ -3233,6 +3255,8 @@ function plCard(q, isLocked) {
     h("div", { class: "row", style: "justify-content:space-between" }, h("strong", null, lbl + q.n), h("span", { class: "note" }, ptsLabel(q.pts))),
     q.text ? h("p", { class: "pl-q" }, String(q.text)) : null,
     q.lang ? h("p", { class: "note" }, "Sprache: " + String(q.lang)) : null,
+    song ? h("a", { class: "btn btn-primary btn-big", href: song, target: "_blank", rel: "noopener noreferrer" }, icon("play"), "Song abspielen") : null,
+    song && !isLocked ? h("p", { class: "note" }, "Öffnet Spotify. Dort stehen Interpret und Titel, also ohne hinzusehen starten und gleich hierher zurückkommen.") : null,
     ...inputs,
     status ? h("p", { class: "note", "data-st": q.id }, status) : h("p", { class: "note", "data-st": q.id }));
 }
