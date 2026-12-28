@@ -494,7 +494,7 @@ p{margin:0}
 <script src="lib/qrcode.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
-<script src="cloud.js?v=3"></script>
+<script src="cloud.js?v=4"></script>
 <script>
 (() => {
 "use strict";
@@ -622,9 +622,9 @@ function normQuiz(q) {
   if (!q) return null;
   return { id: q.id, title: String(q.title ?? ""), subtitle: String(q.subtitle ?? ""), revealMode: q.revealMode === "category" ? "category" : "each",
     pointsPerCat: num(q.pointsPerCat) || 10, createdAt: Number(q.createdAt) || 0,
-    teams: (Array.isArray(q.teams) ? q.teams : []).filter(t => t && t.id).map(t => Object.assign({ id: String(t.id), name: String(t.name ?? ""), color: String(t.color || COLORS[0]) }, Array.isArray(t.m) ? { m: t.m.map(String) } : null)), lot: normLot(q.lot),
+    teams: (Array.isArray(q.teams) ? q.teams : []).filter(t => t && t.id).map(t => Object.assign({ id: String(t.id), name: String(t.name ?? ""), color: String(t.color || COLORS[0]) }, Array.isArray(t.m) ? { m: t.m.map(String) } : null, t.j ? { j: String(t.j) } : null)), lot: normLot(q.lot),
     scores: (q.scores && typeof q.scores === "object" && !Array.isArray(q.scores)) ? clone(q.scores) : {},
-    marks: normMarks(q.marks), auto: normMarks(q.auto), done: normMarks(q.done), autoCheck: q.autoCheck !== false, songLinks: q.songLinks === true, bar: q.bar === true, solo: q.solo === true, draws: normDraws(q.draws), results: normResults(q.results), picks: normResults(q.picks), brackets: normBrackets(q.brackets), league: normLeague(q.league), tiebreak: normTiebreak(q.tiebreak), guesses: normGuesses(q.guesses),
+    marks: normMarks(q.marks), auto: normMarks(q.auto), done: normMarks(q.done), autoCheck: q.autoCheck !== false, join: typeof q.join === "boolean" ? q.join : null, songLinks: q.songLinks === true, bar: q.bar === true, solo: q.solo === true, draws: normDraws(q.draws), results: normResults(q.results), picks: normResults(q.picks), brackets: normBrackets(q.brackets), league: normLeague(q.league), tiebreak: normTiebreak(q.tiebreak), guesses: normGuesses(q.guesses),
     placePts: (Array.isArray(q.placePts) && q.placePts.length ? q.placePts : PLACE_PTS).slice(0, 20).map(v => Math.max(0, num(v))) };
 }
 /* Teams drawn once for the whole quiz: who plays, how large the teams should be, and the
@@ -801,6 +801,9 @@ function drawTeams(quiz, cats, c, count) {
 const lotOn = quiz => !!(quiz.lot && quiz.lot.on);
 const lotPeople = quiz => quiz.lot ? quiz.lot.people.filter(x => x.name.trim()) : [];
 const lotMembers = (quiz, t) => { const m = t.m || []; return m.length ? lotPeople(quiz).filter(x => m.includes(x.id)).map(x => x.name.trim()) : []; };
+/* May players sign up with a name of their own? Unless the host decides, only while no team was set up by hand.
+   Drawn teams are always picked from the list. t.j is the name a team signed up with. */
+const canJoin = quiz => !lotOn(quiz) && (quiz.join ?? (!quiz.teams.length || quiz.teams.some(t => t.j)));
 const lotRest = quiz => { const inTeam = new Set(quiz.teams.flatMap(t => t.m || [])); return lotPeople(quiz).filter(x => !inTeam.has(x.id)); };
 const lotSmall = (quiz, t) => { const m = lotMembers(quiz, t); return m.length ? h("small", null, m.join(", ")) : null; };
 /* Team sizes for n people, as close to the wanted size as possible; nobody is left alone from four people on */
@@ -994,7 +997,7 @@ let store = null, assetsApi = null, dbRef = null, amOwner = false;
 const uploading = new Set();
 let view = { name: "boot" };
 let home = { quizzes: [], loaded: false, slow: false, creating: false, unsub: null, timer: null };
-let cur = { qid: null, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, slow: false, unsubs: [], timer: null, answers: {}, locked: new Set(), grace: new Map(), live: null, liveLoaded: false, liveSent: "", inboxIds: [], room: null };
+let cur = { qid: null, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, slow: false, unsubs: [], timer: null, answers: {}, locked: new Set(), grace: new Map(), joins: [], gone: new Map(), live: null, liveLoaded: false, liveSent: "", inboxIds: [], room: null };
 let ui = { quizPanel: null, catPanel: null, importText: "", importMsg: "" };
 const dirtyCats = new Set(); const catTimers = {};
 let quizDirty = false, quizTimer = null;
@@ -1098,7 +1101,7 @@ function renderLogin() {
 }
 
 /* ---------- Navigation ---------- */
-function leaveQuiz() { cur.unsubs.forEach(u => { try { u(); } catch (e) {} }); cur.unsubs = []; clearTimeout(cur.timer); if (cur.room) { cur.room.leave(); cur.room = null; } peerList = []; }
+function leaveQuiz() { if (quizTimer) flushQuiz(); cur.left = true; cur.unsubs.forEach(u => { try { u(); } catch (e) {} }); cur.unsubs = []; clearTimeout(cur.timer); if (cur.room) { cur.room.leave(); cur.room = null; } peerList = []; }
 function goHome() {
   leaveQuiz(); view = { name: "home" }; ui.quizPanel = null;
   if (!home.unsub) {
@@ -1113,14 +1116,17 @@ function goHome() {
   render(); window.scrollTo(0, 0);
 }
 function openQuiz(qid) {
-  if (cur.qid !== qid) {
+  if (cur.qid !== qid || cur.left) {
     leaveQuiz();
-    cur = { qid, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, slow: false, unsubs: [], timer: null, answers: {}, locked: new Set(), grace: new Map(), live: null, liveLoaded: false, liveSent: "", inboxIds: [], room: null };
+    const old = cur.qid === qid ? cur : null;
+    cur = { qid, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, slow: false, unsubs: [], timer: null, answers: {}, locked: new Set(), grace: new Map(), joins: [], gone: new Map(), live: null, liveLoaded: false, liveSent: "", inboxIds: [], room: null };
+    /* back to the same quiz: keep what is on the screen, it may hold changes that are still being saved */
+    if (old) Object.assign(cur, { quiz: old.quiz, cats: old.cats, loadedQuiz: old.loadedQuiz, loadedCats: old.loadedCats, gone: old.gone });
     watchPlay(qid);
     cur.timer = setTimeout(() => { if (!cur.loadedQuiz) { cur.slow = true; softRender(); } }, 10000);
     cur.unsubs.push(store.watchQuiz(qid, (q, meta) => {
       const before = sig();
-      if (!quizDirty) {
+      if (!quizDirty || !cur.quiz) {
         const nq = normQuiz(q);
         if (!nq || !cur.quiz || cur.quiz.id !== nq.id) cur.quiz = nq;
         else if (JSON.stringify(nq) !== JSON.stringify(cur.quiz)) { for (const k of Object.keys(cur.quiz)) delete cur.quiz[k]; Object.assign(cur.quiz, nq); }
@@ -1147,7 +1153,7 @@ function openQuiz(qid) {
   render(); window.scrollTo(0, 0);
 }
 function onQuizData() {
-  publishLive(null); reingest();
+  applyJoins(); publishLive(null); reingest();
   if (view.name === "cat" && cur.loadedCats && !cur.cats.find(c => c.id === view.cid)) { view = { name: "quiz", qid: cur.qid }; toast("Diese Kategorie wurde gelöscht."); render(); return; }
   if (view.name === "quiz" || view.name === "cat") softRender();
 }
@@ -1157,10 +1163,12 @@ function openCat(cid) { view = { name: "cat", qid: cur.qid, cid }; ui.catPanel =
 function saveQuizSoon(delay = 500) {
   if (!cur.quiz) return;
   quizDirty = true; pushRemote(); clearTimeout(quizTimer);
-  quizTimer = setTimeout(() => {
-    quizTimer = null; const snap = clone(cur.quiz);
-    queueWrite("quiz:" + snap.id, () => store.setQuiz(snap), () => { if (!quizTimer) quizDirty = false; });
-  }, delay);
+  quizTimer = setTimeout(flushQuiz, delay);
+}
+function flushQuiz() {
+  clearTimeout(quizTimer); quizTimer = null; if (!cur.quiz) return;
+  const snap = clone(cur.quiz);
+  queueWrite("quiz:" + snap.id, () => store.setQuiz(snap), () => { if (!quizTimer) quizDirty = false; });
 }
 function saveCatSoon(cat, delay = 500) {
   const qid = cur.qid; dirtyCats.add(cat.id); clearTimeout(catTimers[cat.id]);
@@ -1435,7 +1443,8 @@ async function deleteQuiz() {
   const qid = cur.qid, ids = cur.cats.map(c => c.id);
   cur.cats.forEach(c => c.questions.forEach(dropQAssets));
   ids.forEach(id => { clearTimeout(catTimers[id]); dirtyCats.delete(id); });
-  goHome(); cur = { qid: null, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, unsubs: [], answers: {}, locked: new Set(), grace: new Map(), live: null, liveLoaded: false, inboxIds: [], room: null };
+  clearTimeout(quizTimer); quizTimer = null; quizDirty = false;
+  goHome(); cur = { qid: null, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, unsubs: [], answers: {}, locked: new Set(), grace: new Map(), joins: [], gone: new Map(), live: null, liveLoaded: false, inboxIds: [], room: null };
   try { await store.delQuiz(qid); toast("Quiz gelöscht."); } catch (e) { writeError(e); }
 }
 
@@ -1611,6 +1620,51 @@ function exportText(cats) {
 }
 
 /* ---------- Teams section ---------- */
+/* Takes a team out with its points and answers. If it signed up itself, the sign-up goes too, so it does not come back. */
+function removeTeam(tid) {
+  const q = cur.quiz, qid = cur.qid, had = q.teams.length;
+  q.teams = q.teams.filter(t => t.id !== tid);
+  [q.scores, q.marks, q.auto, q.done].forEach(m => { delete m[tid]; });
+  [q.results, q.picks, q.guesses].forEach(m => Object.values(m).forEach(g => { delete g[tid]; }));
+  delete cur.answers[tid]; clearTimeout(ansTimers[tid]);
+  const own = (cur.joins || []).filter(x => x.t === tid);
+  own.forEach(x => cur.gone.set(x.row, x.at));
+  cur.joins = (cur.joins || []).filter(x => x.t !== tid);
+  cur.inboxDocs = (cur.inboxDocs || []).filter(x => x.t !== tid); cur.storedDocs = (cur.storedDocs || []).filter(x => x.t !== tid);
+  if (dbRef && amOwner) {
+    own.map(x => x.row).concat((cur.inboxIds || []).filter(id => id.startsWith(tid + "~"))).forEach(id => queueWrite("in:" + qid + ":" + id, () => dbRef.doc("inbox/" + qid + "/teams/" + id).delete()));
+    queueWrite("ans:" + qid + ":" + tid, () => dbRef.doc("quizzes/" + qid + "/answers/" + tid).delete());
+  }
+  saveQuizSoon(0); teamsChanged(had);
+}
+/* Turns new sign-ups into teams */
+function applyJoins() {
+  const q = cur.quiz;
+  if (!q || !cur.loadedQuiz || !amOwner || !canJoin(q)) return;
+  const had = q.teams.length; let changed = false;
+  for (const x of (cur.joins || []).slice().sort((a, b) => a.at - b.at)) {
+    if ((cur.gone.get(x.row) || 0) >= x.at) continue;
+    const t = q.teams.find(y => y.id === x.t);
+    if (t) { if (t.j !== x.n) { t.name = t.j = x.n; changed = true; } continue; }
+    const used = new Set(q.teams.map(y => y.color));
+    q.teams.push({ id: x.t, name: x.n, color: COLORS.find(c => !used.has(c)) || COLORS[q.teams.length % COLORS.length], j: x.n }); changed = true;
+  }
+  if (!changed) return;
+  saveQuizSoon(0); teamsChanged(had);
+}
+function teamsChanged(had) {
+  publishLive(null);
+  if (view.name === "quiz") softRender();
+  if (!pres) return;
+  /* slides for the points only exist while there are teams */
+  if (!had !== !cur.quiz.teams.length) {
+    const here = pres.slides[pres.i], key = x => [x.kind, x.c && x.c.id, x.q && x.q.id].join(), slides = buildSlides(null), at = slides.findIndex(x => key(x) === key(here));
+    pres.slides = slides; pres.i = at < 0 ? Math.min(pres.i, slides.length - 1) : at;
+  }
+  if (isTypingOnStage()) { refreshDrawer(); refreshBar(); } else drawSlide();
+}
+const isTypingOnStage = () => { const a = document.activeElement; return !!a && a.tagName === "INPUT" && $("#stage").contains(a); };
+function setJoin(on) { cur.quiz.join = on; saveQuizSoon(0); applyJoins(); publishLive(null); if (view.name === "quiz") softRender(); if (pres && !isTypingOnStage()) drawSlide(); }
 function teamsSection(q, cats) {
   const addTeam = () => {
     const used = new Set(q.teams.map(t => t.color));
@@ -1622,10 +1676,10 @@ function teamsSection(q, cats) {
   const rows = lot ? null : q.teams.length ? h("ul", { class: "team-list" }, q.teams.map((t, i) => h("li", { class: "team-row" },
     h("span", { class: "team-dot", style: "background:" + t.color, "aria-hidden": "true" }),
     h("input", { class: "input", "data-team": t.id, value: t.name, placeholder: unitWord(q) + " " + (i + 1), "aria-label": "Name von " + unitWord(q) + " " + (i + 1), maxlength: "40",
-      oninput: e => { t.name = e.target.value; saveQuizSoon(); } }),
+      oninput: e => { t.name = e.target.value; saveQuizSoon(); }, onchange: () => publishLive(null) }),
     h("span", { class: "team-total" }, ptsLabel(teamTotal(q, t.id, cats))),
-    h("button", { class: "icon-btn", "aria-label": unitWord(q) + " " + (i + 1) + " entfernen", onclick: () => { q.teams.splice(i, 1); delete q.scores[t.id]; [q.results, q.picks].forEach(m => Object.values(m).forEach(g => { delete g[t.id]; })); if (q.marks) delete q.marks[t.id]; delete q.auto[t.id]; delete q.done[t.id]; saveQuizSoon(0); render(); } }, icon("trash")))))
-    : h("p", { class: "muted" }, (q.solo ? "Füge alle Mitspieler hinzu, dann" : "Leg Teams an, dann") + " trägst du nach jeder Runde direkt in der Präsentation die Punkte ein.");
+    h("button", { class: "icon-btn", "aria-label": unitWord(q) + " " + (i + 1) + " entfernen", onclick: () => { removeTeam(t.id); render(); } }, icon("trash")))))
+    : h("p", { class: "muted" }, (q.solo ? "Füge alle Mitspieler hinzu oder lass sie sich per Handy anmelden, dann" : "Leg Teams an oder lass alle sich per Handy anmelden, dann") + " trägst du nach jeder Runde direkt in der Präsentation die Punkte ein.");
   let table = null;
   if (q.teams.length && cats.length) {
     table = h("div", { class: "scroll" }, h("table", { class: "scoretab" },
@@ -1653,7 +1707,11 @@ function teamsSection(q, cats) {
       h("span", { class: "seg", role: "group", "aria-label": "Gewertet wird" }, [[false, "Pro Team"], [true, "Pro Person"]].map(([v, l]) =>
         h("button", { "aria-pressed": q.solo === v ? "true" : "false", onclick: () => { if (q.solo === v) return; q.solo = v; saveQuizSoon(0); render(); } }, l)))),
     rows,
-    lot ? null : h("div", { class: "row" }, h("button", { class: "btn", onclick: addTeam }, icon("plus"), unitWord(q) + " hinzufügen")),
+    lot ? null : h("div", { class: "row" }, h("button", { class: "btn", onclick: addTeam }, icon("plus"), unitWord(q) + " hinzufügen"),
+      q.teams.some(t => t.j) && ui.quizPanel !== "joined" ? h("button", { class: "btn btn-ghost btn-danger", onclick: () => togglePanel("joined") }, "Alle Angemeldeten entfernen") : null),
+    ui.quizPanel === "joined" ? h("div", { class: "panel stack", style: "border-color:var(--danger)" }, h("p", null, "Alle entfernen, die sich per Handy angemeldet haben, samt Punkten und Antworten?"),
+      h("div", { class: "row" }, h("button", { class: "btn btn-danger-solid", onclick: () => { ui.quizPanel = null; q.teams.filter(t => t.j).forEach(t => removeTeam(t.id)); render(); } }, "Entfernen"),
+        h("button", { class: "btn btn-ghost", onclick: () => togglePanel(null) }, "Abbrechen"))) : null,
     barBox, placeBox,
     table,
     (hasScores || Object.keys(cur.answers || {}).length || (cur.locked && cur.locked.size)) ? (ui.quizPanel === "reset"
@@ -2315,7 +2373,7 @@ function slideEl(s, all) {
       h("h1", { class: "t-title" }, quiz.title || "Quiz"),
       quiz.subtitle ? h("p", { class: "t-sub" }, quiz.subtitle) : null,
       h("ul", { class: "t-chips" }, all.cats.map(c => h("li", { style: "--c:" + c.color + ";--ci:" + inkOn(c.color) }, c.name || "Ohne Namen")))));
-    if (!all.print && quiz.teams.length && all.cats.some(c => !isGame(c))) { const qr = qrSvg(joinUrl(quiz.id), 150); if (qr) el.append(h("div", { class: "t-qr" }, qr, h("span", null, "Scannen und mitspielen"))); }
+    if (!all.print && (quiz.teams.length || canJoin(quiz)) && all.cats.some(c => !isGame(c))) { const qr = qrSvg(joinUrl(quiz.id), 150); if (qr) el.append(h("div", { class: "t-qr" }, qr, h("span", null, "Scannen und mitspielen"))); }
   } else if (s.kind === "lot") {
     const lot = quiz.lot, has = quiz.teams.length > 0, locked = lotLocked(quiz), rest = has ? lotRest(quiz) : [], ready = lotSizes(lotPeople(quiz).length, lot.size).length > 0;
     const fresh = !!(pres && pres.fresh); if (pres) pres.fresh = false;
@@ -2914,6 +2972,8 @@ function watchPlay(qid) {
   }, () => {}));
   cur.unsubs.push(dbRef.collection("inbox/" + qid + "/teams").onSnapshot(s => {
     cur.inboxIds = s.docs.filter(d => d.exists).map(d => d.id);
+    cur.joins = s.docs.filter(d => d.exists && d.id.startsWith("name~")).map(d => ({ row: d.id, t: String((d.data() || {}).id || ""), n: String((d.data() || {}).n || "").trim().slice(0, 24), at: Number((d.data() || {}).at) || 0 })).filter(x => /^j[a-f0-9]{16}$/.test(x.t) && x.n);
+    applyJoins();
     cur.inboxDocs = s.docs.filter(d => d.exists).map(d => d.data() || {}).filter(x => typeof x.t === "string");
     cur.inboxDocs.forEach(x => ingest(x.t, x.a, String(x.round || ""), true));
   }, () => {}));
@@ -2944,7 +3004,7 @@ function publishLive(s) {
   const quiz = cur.quiz, base = cur.live || {};
   if (!s && pres) s = pres.slides[pres.i];
   const d = { quiz: quiz.id, title: quiz.title || "Quiz", teams: quiz.teams.map(t => Object.assign({ id: t.id, name: teamName(quiz, t), color: t.color }, t.m ? { m: lotMembers(quiz, t).join(", ") } : null)),
-    round: base.round || uid(), phase: base.phase || "wait", cat: base.cat || null, qs: Array.isArray(base.qs) ? base.qs : [], locked: [...cur.locked], rank: Array.isArray(base.rank) ? base.rank : [], at: 0 };
+    round: base.round || uid(), phase: base.phase || "wait", cat: base.cat || null, qs: Array.isArray(base.qs) ? base.qs : [], locked: [...cur.locked], rank: Array.isArray(base.rank) ? base.rank : [], join: canJoin(quiz), at: 0 };
   if (s) {
     d.phase = s.kind === "split" ? "end" : s.kind;
     if (s.kind === "title" || s.kind === "lot") { d.cat = null; d.qs = []; d.rank = []; }
@@ -3066,10 +3126,13 @@ function playSection(q) {
     : h("p", { class: "note" }, "Gerade ist kein Handy verbunden.");
   return h("section", { class: "stack", style: "margin-top:26px" },
     h("h2", { class: "h2" }, "Mitspielen per Handy"),
-    q.teams.length ? h("div", { class: "play-box" },
+    lotOn(q) ? null : h("label", { class: "check" }, h("input", { type: "checkbox", checked: canJoin(q), onchange: e => setJoin(e.target.checked) }),
+      h("span", null, "Anmeldung offen: Mitspieler geben nach dem Scannen selbst ihren Namen ein")),
+    q.teams.length || canJoin(q) ? h("div", { class: "play-box" },
       h("div", { class: "qr-wrap" }, qrSvg(url, 168) || h("span", { class: "note" }, "QR-Code nicht verfügbar")),
       h("div", { class: "gap-s" },
-        h("p", null, "Die Teams scannen den Code, tippen auf „Ich spiele mit“, wählen ihr Team und geben ihre Antworten ein. Ändern können sie sie, bis du die Frage schließt oder die Lösung zeigst. Danach sehen sie Lösung, Punkte und Zwischenstand."),
+        h("p", null, canJoin(q) ? "Alle scannen den Code, tippen auf „Ich spiele mit“ und geben ihren Namen ein, einzeln oder als Team. Der Name erscheint dann oben in der Liste und in der Präsentation. Dort kannst du ihn ändern oder entfernen." : "Alle scannen den Code, tippen auf „Ich spiele mit“ und wählen ihren Namen aus der Liste."),
+        h("p", null, "Dann geben sie ihre Antworten ein. Ändern können sie sie, bis du die Frage schließt oder die Lösung zeigst. Danach sehen sie Lösung, Punkte und Zwischenstand."),
         h("p", null, "In der Präsentation öffnest du unten „Antworten“. Bei der Lösung siehst du dort, was jedes Team geschrieben hat, und kannst die Punkte ändern."),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: q.autoCheck, onchange: e => { q.autoCheck = e.target.checked; saveQuizSoon(0); } }),
           h("span", null, "Antworten automatisch prüfen und Punkte eintragen")),
@@ -3081,7 +3144,7 @@ function playSection(q) {
         h("p", { class: "note link-line" }, url),
         h("div", { class: "row" }, h("button", { class: "btn", onclick: copy }, "Link kopieren")),
         connLine))
-      : h("p", { class: "muted" }, (lotOn(q) ? "Lose zuerst die Teams aus, dann" : "Leg oben zuerst Teams an, dann") + " erscheint hier der QR-Code für die Handys."));
+      : h("p", { class: "muted" }, (lotOn(q) ? "Lose zuerst die Teams aus, dann" : "Leg oben zuerst Teams an oder öffne die Anmeldung, dann") + " erscheint hier der QR-Code für die Handys."));
 }
 
 /* ---- Remote control: the host leads through the quiz with the phone ----
@@ -3169,7 +3232,8 @@ function remoteState() {
   else if (s.kind === "cat") add("Vorbereitet von", s.c.author);
   else if (s.kind === "tieq" || s.kind === "tiea") { add("Frage", s.q.text); add("Lösung", fmt(s.q.answer) + (s.q.unit.trim() ? " " + s.q.unit.trim() : ""), true); add("Fun Fact", s.q.fact); }
   else if (quiz.teams.length && ["standing", "end", "split"].includes(s.kind)) d.table = (s.kind === "standing" ? ranking(quiz, s.upto) : finalRanking(quiz, s.cats)).map(r => ({ place: r.place, name: teamName(quiz, r.t), color: r.t.color, pts: ptsLabel(r.pts) }));
-  if (s.kind !== "q") d.crew = crewList(s).map(x => ({ name: teamName(quiz, x.t), color: x.t.color, on: x.on }));
+  if (s.kind !== "q") d.crew = crewList(s).map(x => ({ id: x.t.id, name: teamName(quiz, x.t), color: x.t.color, on: x.on }));
+  if (["title", "cat", "standing"].includes(s.kind) && !lotOn(quiz) && pres.slides.cats.some(c => !isGame(c))) d.join = canJoin(quiz);
   return d;
 }
 function onRemoteCommand(m) {
@@ -3178,6 +3242,8 @@ function onRemoteCommand(m) {
     /* the slide number guards against taps that belong to an earlier slide */
     if (m.c === "go") go(m.d < 0 ? -1 : 1);
     else if (m.c === "stop") stopPresent();
+    else if (m.c === "join") { if (!lotOn(cur.quiz)) setJoin(m.v === true); }
+    else if (m.c === "kick") { if (cur.quiz.teams.some(t => t.id === m.t)) removeTeam(m.t); }
     else if (m.c === "close") { if (pres.slides[pres.i].kind === "q" && pres.slides[pres.i].q.id === m.q) closeQuestion(m.v === true); }
     else if (m.c === "mark") {
       const s = pres.slides[pres.i];
@@ -3226,7 +3292,7 @@ function openRemote(secret) {
   me.line = cloud.remoteLine(secret, "l", m => {
     if (!m) { me.line.send({ c: "hallo" }); return; }
     me.linked = true; clearTimeout(me.wait); const moved = !me.st || me.st.i !== m.i || me.st.on !== m.on;
-    me.st = m; if (moved) { if (isEditing()) document.activeElement.blur(); render(); window.scrollTo(0, 0); } else softRender();
+    me.st = m; if (moved) me.kick = null; if (moved) { if (isEditing()) document.activeElement.blur(); render(); window.scrollTo(0, 0); } else softRender();
   }, on => { if (me.linked === on) return; me.linked = on; if (on) me.line.send({ c: "hallo" }); softRender(); });
   keepAwake(true); render();
 }
@@ -3252,8 +3318,13 @@ function renderRemote() {
   main.append(h("div", { class: "rm-slide", style: "--c:" + d.color + ";--ci:" + inkOn(d.color) }, h("span", null, (d.cat && !d.title.includes(d.cat) ? d.cat + ", " : "") + "Folie " + (d.i + 1) + " von " + d.n), h("strong", null, d.title)));
   if (d.rows.length) main.append(h("section", { class: "card stack" }, d.rows.map(x => h("div", { class: "rm-row" + (x.sol ? " is-sol" : "") }, h("span", null, x.label), h("p", null, x.text)))));
   if (d.song) main.append(h("a", { class: "btn", href: d.song, target: "_blank", rel: "noopener noreferrer" }, icon("play"), "Song in Spotify öffnen"));
-  if ((d.crew || []).length) main.append(h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Dabei: " + d.crew.filter(x => x.on).length + " von " + d.crew.length),
-    d.crew.map(x => h("p", { class: x.on ? null : "muted-ink" }, h("i", { class: "sc-dot", style: "background:" + x.color }), " " + x.name + (x.on ? " ✓" : ", noch kein Handy verbunden")))));
+  const crew = d.crew || [];
+  if (crew.length || typeof d.join === "boolean") main.append(h("section", { class: "card stack" }, h("h2", { class: "h2" }, crew.length ? "Dabei: " + crew.filter(x => x.on).length + " von " + crew.length : "Teilnehmer"),
+    crew.length ? null : h("p", { class: "muted-ink" }, "Gerade ist kein Handy verbunden."),
+    crew.map(x => h("div", { class: "row", style: "justify-content:space-between" }, h("p", { class: x.on ? null : "muted-ink" }, h("i", { class: "sc-dot", style: "background:" + x.color }), " " + x.name + (x.on ? " ✓" : ", kein Handy verbunden")),
+      h("button", { class: "btn btn-ghost btn-danger", "aria-label": (rm.kick === x.id ? "Wirklich entfernen: " : "Entfernen: ") + x.name, onclick: () => { if (rm.kick === x.id) { rm.kick = null; tell({ c: "kick", t: x.id }); } else { rm.kick = x.id; render(); } } }, rm.kick === x.id ? "Wirklich entfernen?" : "Entfernen"))),
+    typeof d.join !== "boolean" ? null : [h("p", { class: "note" }, d.join ? "Die Anmeldung ist offen. Wer den QR-Code scannt, kann mit eigenem Namen dazukommen." : "Die Anmeldung ist geschlossen. Neue Namen kommen nicht dazu."),
+      h("button", { class: "btn", onclick: () => tell({ c: "join", v: !d.join }) }, d.join ? "Anmeldung schließen" : "Anmeldung öffnen")]));
   if (d.canClose) main.append(h("section", { class: "card stack" }, h("p", { role: "status" }, h("strong", null, d.teams.filter(t => t.ans).length + " von " + d.teams.length + " haben geantwortet")),
     h("p", { class: "note" }, d.locked ? "Die Frage ist geschlossen. Niemand kann seine Antwort mehr ändern." : "Die Antworten lassen sich noch ändern, bis du die Frage schließt oder die Lösung zeigst."),
     h("button", { class: d.locked ? "btn" : "btn btn-primary btn-big", disabled: d.locked && !d.canOpen ? "" : null, onclick: () => tell({ c: "close", q: d.q, v: !d.locked }) }, d.locked ? "Wieder öffnen" : "Frage schließen")));
@@ -3280,11 +3351,11 @@ const plKey = qid => "quizabend-player-" + qid;
 function plLoad(qid) {
   let o = {};
   try { o = JSON.parse(localStorage.getItem(plKey(qid)) || "{}") || {}; } catch (e) {}
-  return { team: typeof o.team === "string" ? o.team : null, role: o.role === "p" ? "p" : null, round: String(o.round || ""), a: cleanAns(o.a) };
+  return { team: typeof o.team === "string" ? o.team : null, want: typeof o.want === "string" ? o.want : null, role: o.role === "p" ? "p" : null, round: String(o.round || ""), a: cleanAns(o.a) };
 }
 function plSave() {
   if (!pl || !pl.qid) return;
-  try { localStorage.setItem(plKey(pl.qid), JSON.stringify({ team: pl.team, role: pl.role, round: pl.round, a: pl.a })); } catch (e) {}
+  try { localStorage.setItem(plKey(pl.qid), JSON.stringify({ team: pl.team, want: pl.want, role: pl.role, round: pl.round, a: pl.a })); } catch (e) {}
 }
 function openJoin(qid) {
   view = { name: "join" };
@@ -3304,7 +3375,10 @@ function startJoin(qid) {
     if (d) {
       const r = String(d.round || "");
       if (r !== pl.round) { pl.round = r; pl.a = {}; pl.saved = {}; plSave(); }
-      if (pl.team && !(d.teams || []).some(t => t.id === pl.team)) { pl.team = null; plSave(); }
+      const has = id => (d.teams || []).some(t => t.id === id);
+      if (pl.team && !has(pl.team)) { pl.team = null; pl.joinMsg = "Du bist gerade nicht mehr in der Liste der Teilnehmer."; plSave(); }
+      if (pl.want && has(pl.want)) { pl.team = pl.want; pl.want = null; pl.joinMsg = ""; pl.saved = {}; plSave(); }
+      else if (pl.want && !d.join) { pl.want = null; pl.joinMsg = "Die Anmeldung ist geschlossen. Wende dich an den Spielleiter."; plSave(); }
     }
     showMe(); updateCards(); if (late) sendSoon(0, true); else sendSoon();
   });
@@ -3312,6 +3386,8 @@ function startJoin(qid) {
     const host = peers.some(p => p.r === "h");
     if (pl === me && host !== me.host) { me.host = host; if (view.name === "player") softRender(); }
   }, () => { if (me.watch) me.watch.refresh(); });
+  /* look more often while a sign-up is waiting for the host */
+  const again = setInterval(() => { if (pl !== me) clearInterval(again); else if (me.want) me.watch.refresh(); }, 2500);
   render();
 }
 function leaveJoin() { if (!pl) return; if (pl.watch) pl.watch.stop(); if (pl.room) pl.room.leave(); clearTimeout(pl.timer); clearTimeout(pl.sendTimer); pl = null; }
@@ -3360,11 +3436,31 @@ function renderJoin() {
   if (!pl.loaded) body.push(h("p", { class: "muted" }, pl.slow ? "Das Quiz lässt sich gerade nicht laden. Prüfe die Internetverbindung." : "Quiz wird geladen …"));
   else if (!live) body.push(h("p", { class: "muted" }, "Hier läuft gerade kein Quiz. Scann den QR-Code, den der Spielleiter zeigt."));
   body.push(h("div", { class: "role-grid" },
-    h("button", { class: "role-btn", disabled: live ? null : "", onclick: player }, h("span", { class: "role-t" }, "Ich spiele mit"), h("span", { class: "role-s" }, "Team wählen und Antworten eintippen")),
+    h("button", { class: "role-btn", disabled: live ? null : "", onclick: player }, h("span", { class: "role-t" }, "Ich spiele mit"), h("span", { class: "role-s" }, live && live.join ? "Namen eingeben und Fragen beantworten" : "Team wählen und Fragen beantworten")),
     h("button", { class: "role-btn", onclick: leader }, h("span", { class: "role-t" }, "Ich bin Spielleiter"), h("span", { class: "role-s" }, "Präsentation zeigen, Antworten sehen, Punkte vergeben"))));
   app.replaceChildren(joinBar(), h("main", { class: "wrap stack" },
     h("p", { class: "muted" }, "Mitspielen"),
     h("h1", { class: "h1" }, live ? (live.title || "Quiz") : "Quizabend"), ...body));
+}
+/* Signing up with a name of one's own. The host's app adds the team, then it appears in the live state. */
+async function signUp() {
+  const me = pl, name = String(pl.name || "").replace(/\s+/g, " ").trim();
+  if (pl.want || pl.asking) return;
+  if (!name) { pl.joinMsg = "Gib zuerst einen Namen ein."; render(); return; }
+  pl.asking = true; pl.joinMsg = ""; render();
+  let r = null; try { r = await cloud.join(me.qid, devId, name); } catch (e) { r = null; }
+  if (pl !== me) return;
+  me.asking = false;
+  if (r && r.id) { if (((me.live && me.live.teams) || []).some(t => t.id === r.id)) { me.team = r.id; me.saved = {}; } else me.want = r.id; plSave(); showMe(); me.watch.refresh(); }
+  else me.joinMsg = !r ? "Das hat nicht geklappt. Prüfe deine Internetverbindung und versuch es nochmal." : { taken: "Den Namen gibt es schon. Nimm einen anderen, oder tippe ihn unten an, wenn du zu diesem Team gehörst.", full: "Es sind schon zu viele Teilnehmer angemeldet." }[r.error] || "Die Anmeldung ist gerade geschlossen. Wende dich an den Spielleiter.";
+  render(); if (me.team) sendSoon();
+}
+function teamList() {
+  const teams = pl.live.teams || [];
+  if (!teams.length) return h("div", { class: "pl-teams" }, pl.live.join ? null : h("p", { class: "muted" }, "Der Spielleiter hat noch keine Teams angelegt."));
+  return h("div", { class: "pl-teams stack" }, pl.live.join ? h("p", { class: "muted" }, "Oder tippe deinen Namen an, wenn du oder dein Team schon dabei bist:") : null,
+    h("div", { class: "team-pick" }, teams.map(t => h("button", { class: "team-btn", style: "--c:" + t.color + ";--ci:" + inkOn(t.color),
+      onclick: () => { pl.team = t.id; pl.want = null; pl.joinMsg = ""; pl.saved = {}; plSave(); showMe(); render(); sendSoon(); } }, String(t.name || "Team"), t.m ? h("small", null, String(t.m)) : null))));
 }
 function renderPlayer() {
   const app = $("#app"), live = pl.live;
@@ -3372,11 +3468,15 @@ function renderPlayer() {
   const teams = live.teams || [];
   const back = h("button", { class: "btn btn-ghost", onclick: () => { pl.role = null; plSave(); showMe(); view = { name: "join" }; render(); } }, "Rolle");
   if (!pl.team) {
-    app.replaceChildren(joinBar(back), h("main", { class: "wrap stack" },
-      h("p", { class: "muted" }, live.title || "Quiz"), h("h1", { class: "h1" }, "Welches Team seid ihr?"),
-      teams.length ? h("div", { class: "team-pick" }, teams.map(t => h("button", { class: "team-btn", style: "--c:" + t.color + ";--ci:" + inkOn(t.color),
-        onclick: () => { pl.team = t.id; pl.saved = {}; plSave(); showMe(); render(); sendSoon(); } }, String(t.name || "Team"), t.m ? h("small", null, String(t.m)) : null)))
-        : h("p", { class: "muted" }, "Der Spielleiter hat noch keine Teams angelegt.")));
+    const msg = pl.joinMsg ? h("p", { class: "banner", role: "status" }, pl.joinMsg) : null, title = h("p", { class: "muted" }, live.title || "Quiz");
+    if (pl.want) app.replaceChildren(joinBar(back), h("main", { class: "wrap stack" }, title, h("h1", { class: "h1" }, "Du wirst angemeldet …"),
+      h("p", { class: "muted" }, "Das dauert nur einen Moment. Falls nicht, hat der Spielleiter das Quiz gerade nicht geöffnet. Dann geht es weiter, sobald er es öffnet."),
+      h("button", { class: "btn", onclick: () => { pl.want = null; plSave(); render(); } }, "Anderen Namen eingeben")));
+    else if (live.join) app.replaceChildren(joinBar(back), h("main", { class: "wrap stack" }, title, h("h1", { class: "h1" }, "Wie heißt du oder euer Team?"), msg,
+      h("form", { class: "stack", onsubmit: e => { e.preventDefault(); signUp(); } },
+        h("input", { class: "input join-name", value: pl.name || "", maxlength: "24", autocomplete: "off", placeholder: "Name", "aria-label": "Dein Name oder Teamname", style: "font-size:18px;min-height:56px", oninput: e => { pl.name = e.target.value; } }),
+        h("button", { class: "btn btn-primary btn-big", disabled: pl.asking ? "" : null }, pl.asking ? "Moment …" : "Mitspielen")), teamList()));
+    else app.replaceChildren(joinBar(back), h("main", { class: "wrap stack" }, title, h("h1", { class: "h1" }, "Welches Team seid ihr?"), msg, teamList()));
     return;
   }
   const team = teams.find(t => t.id === pl.team) || { name: "Team", color: COLORS[0] };
@@ -3404,7 +3504,9 @@ function renderPlayer() {
 }
 /* New questions and locks reach the phone while someone is typing, without closing the keyboard */
 function updateCards() {
-  const box = document.querySelector(".pl-cards"), live = pl.live;
+  const box = document.querySelector(".pl-cards"), live = pl.live, names = document.querySelector(".pl-teams");
+  /* others sign up while someone is still typing a name */
+  if (view.name === "player" && !pl.team && !pl.want && isEditing() && live && live.join && names) { names.replaceWith(teamList()); return; }
   if (view.name !== "player" || !isEditing() || !box || !live || !live.cat || live.phase === "end" || box.dataset.cat !== live.cat.id) { render(); return; }
   const qs = live.qs || [], locked = new Set(live.locked || []), has = new Map([...box.children].map(el => [el.dataset.card, el]));
   if ([...has.keys()].some(id => !qs.some(q => q.id === id))) { render(); return; }
