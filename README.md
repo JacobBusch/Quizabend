@@ -1,0 +1,29 @@
+# Quizabend
+
+Quiz-App für Familien- und Freundesabende. Der Spielleiter legt Kategorien und Fragen an, zeigt sie im Vollbild und vergibt Punkte. Mitspieler scannen einen QR-Code und tippen ihre Antworten auf dem Handy ein, ohne Konto.
+
+Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quizze, Antworten und Bilder liegen in einem Supabase-Projekt, nicht in diesem Repository.
+
+| Datei | Inhalt |
+| --- | --- |
+| `index.html` | Oberfläche und Spiellogik |
+| `cloud.js` | Verbindung zu Supabase: Anmeldung, Datenbank, Bilder, Live-Verbindung |
+| `config.js` | Adresse und öffentlicher Schlüssel des Supabase-Projekts |
+| `supabase/schema.sql` | Tabellen, Zugriffsregeln und Bildspeicher |
+| `lib/` | Mitgelieferte Bibliotheken |
+
+## Einrichten
+
+1. Supabase-Projekt anlegen und `supabase/schema.sql` im SQL-Editor ausführen. Das Skript darf mehrfach laufen.
+2. In `config.js` die Projekt-URL und den öffentlichen Schlüssel (publishable key) eintragen, niemals den geheimen Schlüssel.
+3. In Supabase unter Authentication, URL Configuration die Adresse der Webseite als Site URL eintragen.
+4. Seite öffnen und „Konto anlegen“ wählen. Das erste Konto wird Spielleiter, weitere Konten bekommen keinen Zugriff.
+5. In Supabase neue Registrierungen abschalten.
+
+## Wer darf was
+
+Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen ohne Lösungen abrufen (`get_live`) und Antworten abgeben (`submit_answers`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
+
+## Gut zu wissen
+
+Kostenlose Supabase-Projekte pausieren nach einer Woche ohne Nutzung und haben keine automatischen Sicherungen. Vor dem Quizabend also kurz prüfen, ob die App lädt, und ab und zu auf der Startseite „Sicherung herunterladen“ antippen.
