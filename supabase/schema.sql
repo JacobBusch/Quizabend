@@ -4,7 +4,7 @@
 -- Zugriff:
 --   Spielleiter (Tabelle hosts)  darf alles lesen und schreiben.
 --   Mitspieler (nicht angemeldet) dürfen nur zwei Funktionen aufrufen:
---     get_live(quiz)        liefert die schon gezeigten Fragen, ohne Lösungen
+--     get_live(quiz)        liefert die schon gezeigten Fragen, Lösungen erst nach der Auflösung
 --     submit_answers(...)   gibt die Antworten eines Teams ab
 
 create table if not exists public.hosts (

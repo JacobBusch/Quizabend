@@ -22,8 +22,8 @@ Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quiz
 
 ## Wer darf was
 
-Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen ohne Lösungen abrufen (`get_live`) und Antworten abgeben (`submit_answers`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
+Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, und Antworten abgeben (`submit_answers`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
 
 ## Gut zu wissen
 
-Kostenlose Supabase-Projekte pausieren nach einer Woche ohne Nutzung und haben keine automatischen Sicherungen. Vor dem Quizabend also kurz prüfen, ob die App lädt, und ab und zu auf der Startseite „Sicherung herunterladen“ antippen.
+Kostenlose Supabase-Projekte pausieren nach etwa einer Woche mit wenig Nutzung. Dagegen ruft `.github/workflows/wachhalten.yml` die Datenbank zweimal am Tag kurz auf. Schlägt der Aufruf fehl, schickt GitHub eine Mail. Automatische Sicherungen gibt es im kostenlosen Tarif nicht. Vor dem Quizabend also kurz prüfen, ob die App lädt, und ab und zu auf der Startseite „Sicherung herunterladen“ antippen.
