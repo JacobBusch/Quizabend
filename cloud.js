@@ -200,6 +200,22 @@ function joinRoom(quizId, onPeers, onNews) {
     leave: () => { sb.removeChannel(ch); }
   };
 }
+/* Direct line between the presentation and the host's phone. The channel name is the secret from the QR code.
+   role "h" is the presentation, "l" the phone. onLink tells whether the other side is there. */
+function remoteLine(secret, role, onMessage, onLink) {
+  const ch = sb.channel("leitung:" + secret), event = role === "h" ? "befehl" : "stand";
+  let ready = false;
+  ch.on("presence", { event: "sync" }, () => onLink(Object.values(ch.presenceState()).flat().some(p => p.r === (role === "h" ? "l" : "h"))));
+  ch.on("broadcast", { event }, m => onMessage((m && m.payload) || {}));
+  ch.subscribe(status => {
+    ready = status === "SUBSCRIBED";
+    if (ready) { ch.track({ r: role }).catch(() => {}); onMessage(null); } else onLink(false);
+  });
+  return {
+    send: payload => { if (!ready) return false; ch.send({ type: "broadcast", event: role === "h" ? "stand" : "befehl", payload }).catch(() => {}); return true; },
+    leave: () => { sb.removeChannel(ch); }
+  };
+}
 /* What the phones may see: only questions that were already shown, without solutions */
 function watchLive(quizId, cb) {
   let last, off = false, busy = false, again = false;
@@ -221,5 +237,5 @@ function watchLive(quizId, cb) {
 const submit = (quizId, device, team, round, answers) =>
   run(sb.rpc("submit_answers", { p_quiz: quizId, p_device: device, p_team: team, p_round: round, p_answers: answers }));
 
-window.QuizCloud = { db, images, account, joinRoom, watchLive, submit };
+window.QuizCloud = { db, images, account, joinRoom, watchLive, submit, remoteLine };
 })();

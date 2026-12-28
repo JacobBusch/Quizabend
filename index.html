@@ -431,7 +431,30 @@ p{margin:0}
 .ad-team{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ad-ans{font-size:1.1rem;overflow-wrap:anywhere}
 .muted-ink{color:var(--muted);font-size:1rem}
-.ad-ok{color:var(--ok);font-size:.9rem}
+/* Fernbedienung */
+.rm{padding-bottom:110px}
+.rm-slide{background:var(--c);color:var(--ci);border-radius:14px;padding:14px 16px;display:grid;gap:4px}
+.rm-slide span{font-size:.9rem;font-weight:700;opacity:.9}
+.rm-slide strong{font-family:var(--display);font-size:1.35rem;line-height:1.2;overflow-wrap:anywhere;white-space:pre-line}
+.rm-row{display:grid;gap:2px}
+.rm-row span{color:var(--muted);font-size:.9rem}
+.rm-row p{white-space:pre-line;overflow-wrap:anywhere}
+.rm-row.is-sol p{font-weight:800;font-size:1.2rem}
+.rm-team{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.rm-team:first-of-type{border-top:0}
+.rm-team h3{font-size:1rem;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rm-btns{display:flex;flex-wrap:wrap;gap:8px}
+.rm-btns .ad-mark{min-width:56px;min-height:48px;padding:0 12px}
+.rm-btns .input{width:5.5em;min-height:48px;font-size:16px}
+.rm-btns [disabled]{opacity:.45}
+.rm-nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)}
+.rm-nav .btn{min-height:60px;justify-content:center;font-size:1.1rem;padding:6px 14px}
+.rm-next{min-width:0;display:grid;text-align:left}
+.rm-next small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:.85rem;opacity:.9}
+.ad-v{font-size:.9rem;white-space:nowrap}
+.v-yes,.v-part{color:var(--ok)}
+.v-no{color:var(--danger)}
+.v-check{color:var(--warn,#B45309)}
 .ad-marks{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
 .ad-mark{min-width:44px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
 .ad-mark[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
@@ -448,7 +471,7 @@ p{margin:0}
 <script src="lib/qrcode.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
-<script src="cloud.js"></script>
+<script src="cloud.js?v=2"></script>
 <script>
 (() => {
 "use strict";
@@ -578,7 +601,7 @@ function normQuiz(q) {
     pointsPerCat: num(q.pointsPerCat) || 10, createdAt: Number(q.createdAt) || 0,
     teams: (Array.isArray(q.teams) ? q.teams : []).filter(t => t && t.id).map(t => Object.assign({ id: String(t.id), name: String(t.name ?? ""), color: String(t.color || COLORS[0]) }, Array.isArray(t.m) ? { m: t.m.map(String) } : null)), lot: normLot(q.lot),
     scores: (q.scores && typeof q.scores === "object" && !Array.isArray(q.scores)) ? clone(q.scores) : {},
-    marks: normMarks(q.marks), bar: q.bar === true, solo: q.solo === true, draws: normDraws(q.draws), results: normResults(q.results), picks: normResults(q.picks), brackets: normBrackets(q.brackets), league: normLeague(q.league), tiebreak: normTiebreak(q.tiebreak), guesses: normGuesses(q.guesses),
+    marks: normMarks(q.marks), auto: normMarks(q.auto), autoCheck: q.autoCheck !== false, bar: q.bar === true, solo: q.solo === true, draws: normDraws(q.draws), results: normResults(q.results), picks: normResults(q.picks), brackets: normBrackets(q.brackets), league: normLeague(q.league), tiebreak: normTiebreak(q.tiebreak), guesses: normGuesses(q.guesses),
     placePts: (Array.isArray(q.placePts) && q.placePts.length ? q.placePts : PLACE_PTS).slice(0, 20).map(v => Math.max(0, num(v))) };
 }
 /* Teams drawn once for the whole quiz: who plays, how large the teams should be, and the
@@ -962,6 +985,8 @@ function render() {
   else if (view.name === "login") renderLogin();
   else if (view.name === "join") renderJoin();
   else if (view.name === "player") renderPlayer();
+  else if (view.name === "remote") renderRemote();
+  pushRemote();
 }
 function isEditing() {
   const a = document.activeElement;
@@ -980,8 +1005,11 @@ function showProblem(text) {
     h("div", { class: "row" }, h("button", { class: "btn", onclick: () => location.reload() }, "Nochmal versuchen"))));
 }
 const joinId = () => { const m = /^#mitspielen(?:-([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ""); return m ? m[1] || "" : null; };
+const remoteId = () => { const m = /^#leiter-([a-f0-9]{32})$/.exec(location.hash || ""); return m ? m[1] : null; };
 async function boot() {
   if (!cloud) { showProblem("Die App ist noch nicht mit der Datenbank verbunden."); return; }
+  const secret = remoteId();
+  if (secret) { openRemote(secret); return; }
   const join = joinId();
   if (join !== null) { openJoin(join); return; }
   let state;
@@ -991,9 +1019,10 @@ async function boot() {
 }
 function startHost(qid) {
   amOwner = true; dbRef = cloud.db; assetsApi = cloud.images; store = dbStore(cloud.db);
+  if (remoteSecret()) startRemote();
   if (qid) openQuiz(qid); else goHome();
 }
-window.addEventListener("hashchange", () => { if (joinId() !== null) location.reload(); });
+window.addEventListener("hashchange", () => { if (joinId() !== null || remoteId()) location.reload(); });
 
 /* ---------- Host sign-in ---------- */
 let login = null;
@@ -1104,7 +1133,7 @@ function openCat(cid) { view = { name: "cat", qid: cur.qid, cid }; ui.catPanel =
 /* ---------- Saving ---------- */
 function saveQuizSoon(delay = 500) {
   if (!cur.quiz) return;
-  quizDirty = true; clearTimeout(quizTimer);
+  quizDirty = true; pushRemote(); clearTimeout(quizTimer);
   quizTimer = setTimeout(() => {
     quizTimer = null; const snap = clone(cur.quiz);
     queueWrite("quiz:" + snap.id, () => store.setQuiz(snap), () => { if (!quizTimer) quizDirty = false; });
@@ -1296,7 +1325,7 @@ function renderQuiz() {
         h("button", { class: "btn", onclick: () => { if (!games.length && !q.bar) { q.bar = true; saveQuizSoon(0); } const c = createCat({ kind: "game" }); openCat(c.id); } }, icon("plus"), "Spiel hinzufügen"),
         h("button", { class: "btn", "aria-expanded": ui.quizPanel === "import" ? "true" : "false", onclick: () => togglePanel("import") }, "Text importieren"),
         h("button", { class: "btn", "aria-expanded": ui.quizPanel === "export" ? "true" : "false", onclick: () => togglePanel("export") }, "Als Text exportieren")),
-      panel, teamsSection(q, cats), tieSection(q, cats), playSection(q),
+      panel, teamsSection(q, cats), tieSection(q, cats), playSection(q), remoteSection(cats),
       h("div", { class: "row", style: "margin-top:26px" }, h("button", { class: "btn", onclick: () => window.print() }, "Drucken oder als PDF sichern"), h("span", { class: "note" }, "Jede Folie wird zu einer Seite.")),
       h("div", { style: "margin-top:30px" }, ui.quizPanel === "delete"
         ? h("div", { class: "panel stack", style: "border-color:var(--danger)" },
@@ -1506,7 +1535,7 @@ function teamsSection(q, cats) {
     h("input", { class: "input", "data-team": t.id, value: t.name, placeholder: unitWord(q) + " " + (i + 1), "aria-label": "Name von " + unitWord(q) + " " + (i + 1), maxlength: "40",
       oninput: e => { t.name = e.target.value; saveQuizSoon(); } }),
     h("span", { class: "team-total" }, ptsLabel(teamTotal(q, t.id, cats))),
-    h("button", { class: "icon-btn", "aria-label": unitWord(q) + " " + (i + 1) + " entfernen", onclick: () => { q.teams.splice(i, 1); delete q.scores[t.id]; [q.results, q.picks].forEach(m => Object.values(m).forEach(g => { delete g[t.id]; })); if (q.marks) delete q.marks[t.id]; saveQuizSoon(0); render(); } }, icon("trash")))))
+    h("button", { class: "icon-btn", "aria-label": unitWord(q) + " " + (i + 1) + " entfernen", onclick: () => { q.teams.splice(i, 1); delete q.scores[t.id]; [q.results, q.picks].forEach(m => Object.values(m).forEach(g => { delete g[t.id]; })); if (q.marks) delete q.marks[t.id]; delete q.auto[t.id]; saveQuizSoon(0); render(); } }, icon("trash")))))
     : h("p", { class: "muted" }, (q.solo ? "Füge alle Mitspieler hinzu, dann" : "Leg Teams an, dann") + " trägst du nach jeder Runde direkt in der Präsentation die Punkte ein.");
   let table = null;
   if (q.teams.length && cats.length) {
@@ -1540,7 +1569,7 @@ function teamsSection(q, cats) {
     table,
     (hasScores || Object.keys(cur.answers || {}).length || (cur.locked && cur.locked.size)) ? (ui.quizPanel === "reset"
       ? h("div", { class: "panel stack", style: "border-color:var(--danger)" }, h("p", null, "Alle eingetragenen Punkte und Rundenergebnisse, die Auslosungen und die Antworten von den Handys löschen? Die " + (q.solo ? "Spieler" : "Teams") + " bleiben erhalten, die Fragen sind danach wieder offen."),
-          h("div", { class: "row" }, h("button", { class: "btn btn-danger-solid", onclick: () => { q.scores = {}; q.marks = {}; q.draws = {}; q.results = {}; q.picks = {}; q.brackets = {}; q.league = {}; q.guesses = {}; resetPlay(); ui.quizPanel = null; saveQuizSoon(0); render(); toast("Punkte und Antworten zurückgesetzt."); } }, "Punkte löschen"),
+          h("div", { class: "row" }, h("button", { class: "btn btn-danger-solid", onclick: () => { q.scores = {}; q.marks = {}; q.auto = {}; q.draws = {}; q.results = {}; q.picks = {}; q.brackets = {}; q.league = {}; q.guesses = {}; resetPlay(); ui.quizPanel = null; saveQuizSoon(0); render(); toast("Punkte und Antworten zurückgesetzt."); } }, "Punkte löschen"),
             h("button", { class: "btn btn-ghost", onclick: () => togglePanel(null) }, "Abbrechen")))
       : h("button", { class: "btn btn-ghost btn-danger", onclick: () => togglePanel("reset") }, "Punkte zurücksetzen")) : null);
 }
@@ -2526,7 +2555,7 @@ const LS_DEV = "quizabend-dev";
 const devId = (() => { try { let d = localStorage.getItem(LS_DEV); if (!d) { d = uid(); localStorage.setItem(LS_DEV, d); } return d; } catch (e) { return uid(); } })();
 let peerList = [];
 
-function qrSvg(text, px) {
+function qrSvg(text, px, label) {
   if (typeof qrcode !== "function") return null;
   let qr;
   try { qr = qrcode(0, "M"); qr.addData(text); qr.make(); } catch (e) { return null; }
@@ -2535,7 +2564,7 @@ function qrSvg(text, px) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += "M" + (x + m) + " " + (y + m) + "h1v1h-1z";
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
-  [["viewBox", "0 0 " + N + " " + N], ["width", px], ["height", px], ["class", "qr"], ["role", "img"], ["aria-label", "QR-Code zum Mitspielen"], ["shape-rendering", "crispEdges"]].forEach(([k, v]) => svg.setAttribute(k, v));
+  [["viewBox", "0 0 " + N + " " + N], ["width", px], ["height", px], ["class", "qr"], ["role", "img"], ["aria-label", label || "QR-Code zum Mitspielen"], ["shape-rendering", "crispEdges"]].forEach(([k, v]) => svg.setAttribute(k, v));
   const bg = document.createElementNS(ns, "rect"); bg.setAttribute("width", N); bg.setAttribute("height", N); bg.setAttribute("fill", "#fff");
   const p = document.createElementNS(ns, "path"); p.setAttribute("d", d); p.setAttribute("fill", "#000");
   svg.append(bg, p); return svg;
@@ -2558,6 +2587,107 @@ function fmtAns(q, e) {
   if (q.type === "music") return [v[0] ? "Interpret: " + v[0] : "", v[1] ? "Titel: " + v[1] : ""].filter(Boolean).join("  ·  ");
   if (q.type === "mc") { const k = LETTERS.indexOf(v[0]); return k >= 0 ? v[0] + ": " + (q.options[k] || "") : v[0]; }
   return v.filter(Boolean).join("  ·  ");
+}
+/* ---- Automatic check of the typed answers ----
+   "yes" and "no" are clear cases, "check" is left to the host. */
+const FILLER = new Set(["der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einer", "the", "a", "an", "la", "le", "el", "von", "und", "and", "feat", "ft"]);
+const plain = t => String(t).toLowerCase().replace(/ß/g, "ss").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ø/g, "o").replace(/ł/g, "l").replace(/æ/g, "ae")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’`´]/g, "").replace(/&/g, " und ").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(/(\d),(?=\d)/g, "$1.").replace(/[^a-z0-9.\u0370-\u04ff]+/g, " ").replace(/\.(?!\d)|(?<!\d)\./g, " ").trim();
+/* People also type "Jurgen" for "Jürgen" */
+const loose = t => t.replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u");
+const words = t => { const all = plain(t).split(/\s+/).filter(Boolean), w = all.filter(x => !FILLER.has(x)); return w.length ? w : all; };
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+const typos = n => n < 5 ? 0 : n < 9 ? 1 : n < 14 ? 2 : 3;
+/* A different first letter is often a different word (Gambia, Sambia), so it is no typo */
+const nearly = (a, b) => a[0] === b[0] && editDistance(a, b) <= typos(Math.min(a.length, b.length));
+const hasDigit = t => /\d/.test(t);
+function sameWord(a, b) {
+  a = loose(a); b = loose(b);
+  return a === b || (!hasDigit(a + b) && nearly(a, b));
+}
+/* Compares one typed text with one solution. byLastName: the last word alone is enough, as for people. */
+function matchText(typed, solution, byLastName) {
+  if (!plain(typed)) return "no";
+  const full = String(solution).trim(), bare = full.replace(/\([^)]*\)/g, " ").trim();
+  if (!plain(full)) return "check";
+  const options = [...new Set([full, bare, ...bare.split(/\s+oder\s+|\s*\/\s*/i)])].filter(x => plain(x));
+  const rate = sol => {
+    const a = words(typed), b = words(sol), ja = loose(a.join("")), jb = loose(b.join(""));
+    if (ja === jb) return "yes";
+    const na = a.filter(hasDigit).join(" "), nb = b.filter(hasDigit).join(" ");
+    if (nb) {
+      if (na !== nb) return "no";
+      return b.filter(x => !hasDigit(x)).length <= 1 && a.filter(x => !hasDigit(x)).length <= 1 ? "yes" : "check";
+    }
+    if (na) return b.some(x => a.some(y => sameWord(y, x))) ? "check" : "no";
+    if (nearly(ja, jb)) return "yes";
+    const inTyped = b.filter(x => a.some(y => sameWord(y, x))).length, inSol = a.filter(x => b.some(y => sameWord(x, y))).length;
+    if (inTyped === b.length) return a.length - b.length <= 2 && !/\boder\b|[\/,;?]|\bnicht\b|\bkein/i.test(typed) ? "yes" : "check";
+    if (byLastName && a.length === 1 && a[0].length > 2 && sameWord(a[0], b[b.length - 1])) return "yes";
+    return inSol > 0 || editDistance(ja, jb) <= Math.max(ja.length, jb.length) * 0.4 ? "check" : "no";
+  };
+  const got = options.map(rate);
+  return got.includes("yes") ? "yes" : got.includes("check") ? "check" : "no";
+}
+/* { pts: the points that are certain, state: "yes" | "part" | "no" | "check" } */
+function checkAnswer(q, e) {
+  const max = qPoints(q);
+  if (ansEmpty(e)) return { pts: 0, state: "no" };
+  const v = e.v.map(x => String(x).trim()), round = x => Math.round(x * 100) / 100;
+  const sum = (pts, open) => ({ pts: round(pts), state: open ? "check" : pts <= 0 ? "no" : pts >= max - 1e-9 ? "yes" : "part" });
+  if (q.type === "mc") return sum(v[0] === LETTERS[q.correct] ? max : 0, false);
+  if (q.type === "sort") {
+    if (!/^[a-l](?:[\s,;.>-]*[a-l])*$/i.test(v[0])) return sum(0, true);
+    const typed = v[0].toUpperCase().replace(/[^A-L]/g, ""), at = shuffled(q).map(x => x.k), n = at.length;
+    let ok = 0; for (let i = 0; i < n; i++) if (at[SL.indexOf(typed[i])] === i) ok++;
+    return sum(ok * q.per, typed.length > n || new Set(typed).size < typed.length);
+  }
+  if (q.type === "music") {
+    const pair = (a, t) => [matchText(a, q.artist, true), matchText(t, q.title, false)];
+    let got = pair(v[0] || "", v[1] || "");
+    if (got.every(x => x === "no")) { const turned = pair(v[1] || "", v[0] || ""); if (turned.includes("yes")) got = turned; }
+    return sum(got.filter(x => x === "yes").length * q.part, got.includes("check"));
+  }
+  if (q.type === "image") {
+    /* the order of the fields does not matter, and two answers may share one field */
+    let typed = v.filter(Boolean);
+    if (typed.length < q.parts.length) typed = typed.flatMap(x => x.split(/\s*[,;&+\/]\s*|\s+und\s+/i)).filter(Boolean);
+    let pts = 0; const left = [];
+    q.parts.forEach(p => { const k = typed.findIndex(x => matchText(x, p.text, true) === "yes"); if (k >= 0) { pts += p.points; typed.splice(k, 1); } else left.push(p); });
+    return sum(pts, left.some(p => typed.some(x => matchText(x, p.text, true) === "check")));
+  }
+  const m = matchText(v[0] || "", q.answer, /^\s*(?:von |mit |für )?we[rmn]\b/i.test(q.text));
+  return q.rule && m !== "yes" ? sum(0, true) : sum(m === "yes" ? max : 0, m === "check");
+}
+/* Books the certain points once per team and question. After that only the host changes them.
+   Teams without phone answers in this category and scores typed by hand stay as they are. */
+function autoMark(s) {
+  const quiz = cur.quiz;
+  if (!quiz.autoCheck || !s.c || isGame(s.c) || (s.kind !== "a" && s.kind !== "score")) return;
+  const all = s.c.questions.filter(hasContent), qs = s.kind === "a" ? [s.q] : all;
+  let changed = false;
+  for (const t of quiz.teams) {
+    const mine = cur.answers[t.id] || {};
+    if (!all.some(q => !ansEmpty(mine[q.id]))) continue;
+    const marks = quiz.marks[t.id] || {};
+    if (getScore(quiz, t.id, s.c.id) != null && !s.c.questions.some(q => typeof marks[q.id] === "number")) continue;
+    const seen = quiz.auto[t.id] = quiz.auto[t.id] || {};
+    for (const q of qs) {
+      if (seen[q.id] != null || typeof marks[q.id] === "number") continue;
+      const r = checkAnswer(q, mine[q.id]);
+      seen[q.id] = r.pts; changed = true;
+      if (r.state !== "check" || r.pts > 0) bookMark(t.id, q, s.c, r.pts);
+    }
+  }
+  if (changed) saveQuizSoon(0);
 }
 function markSteps(q) {
   const max = qPoints(q);
@@ -2598,7 +2728,7 @@ function ingest(tid, a, round, persist) {
   }
   if (changed) { if (persist) saveAnswersSoon(tid); answersChanged(); }
 }
-function answersChanged() { if (pres) refreshDrawer(); }
+function answersChanged() { if (pres) refreshDrawer(); pushRemote(); }
 function connectedTeams() {
   const m = new Map();
   for (const p of peerList) if (p.r === "p" && typeof p.t === "string") m.set(p.t, (m.get(p.t) || 0) + 1);
@@ -2674,13 +2804,19 @@ function lockFor(s) {
   if (s.kind === "a" && cur.quiz.revealMode !== "category") cur.locked.add(s.q.id);
   else if (s.kind === "a" || s.kind === "reveal" || s.kind === "score") qs.forEach(q => cur.locked.add(q.id));
 }
-function setMark(tid, q, c, v) {
+function bookMark(tid, q, c, v) {
   const quiz = cur.quiz; quiz.marks = quiz.marks || {}; const m = quiz.marks[tid] = quiz.marks[tid] || {};
   if (v == null) delete m[q.id]; else m[q.id] = v;
   const ids = c.questions.map(x => x.id).filter(id => typeof m[id] === "number");
   setScore(quiz, tid, c.id, ids.length ? Math.round(ids.reduce((s, id) => s + m[id], 0) * 100) / 100 : null);
-  saveQuizSoon(0); refreshDrawer(); refreshBar();
 }
+function setMark(tid, q, c, v) {
+  const seen = cur.quiz.auto[tid] = cur.quiz.auto[tid] || {}; if (seen[q.id] == null) seen[q.id] = 0;
+  bookMark(tid, q, c, v); saveQuizSoon(0); refreshDrawer(); refreshBar();
+}
+const VERDICT = { yes: "✓ richtig", part: "teilweise richtig", no: "✗ falsch", check: "? bitte prüfen" };
+const verdictOf = (q, e) => !cur.quiz.autoCheck || ansEmpty(e) ? "" : checkAnswer(q, e).state;
+const stepLabel = (v, max) => (v === 0 ? "✗ " : v >= max - 1e-9 ? "✓ " : "") + fmt(v);
 function resetPlay() {
   const qid = cur.qid;
   cur.answers = {}; cur.locked = new Set();
@@ -2709,13 +2845,13 @@ function drawerEl(s) {
     const head = h("span", { class: "ad-team" }, h("i", { class: "sc-dot", style: "background:" + t.color }), " ", teamName(quiz, t));
     if (!isA) return h("li", { class: "ad-row" }, head, h("span", { class: "ad-ans muted-ink" }, txt ? "hat geantwortet" : "noch keine Antwort"));
     const mk = (marks[t.id] || {})[q.id];
-    const right = q.type === "mc" && e && e.v[0] === LETTERS[q.correct];
+    const vd = q.type === "mc" ? (ansEmpty(e) ? "" : checkAnswer(q, e).state) : verdictOf(q, e), max = qPoints(q);
     return h("li", { class: "ad-row" }, head,
-      h("span", { class: "ad-ans" + (txt ? "" : " muted-ink") }, txt || "keine Antwort", right ? h("b", { class: "ad-ok" }, " richtig") : null),
+      h("span", { class: "ad-ans" + (txt ? "" : " muted-ink") }, txt || "keine Antwort", vd ? h("b", { class: "ad-v v-" + vd }, " " + VERDICT[vd]) : null),
       h("span", { class: "ad-marks", role: "group", "aria-label": "Punkte für " + teamName(quiz, t) }, markSteps(q).map(v =>
-        h("button", { class: "ad-mark", "aria-pressed": mk === v ? "true" : "false", onclick: ev => { ev.stopPropagation(); setMark(t.id, q, s.c, mk === v ? null : v); } }, fmt(v)))));
+        h("button", { class: "ad-mark", "aria-pressed": mk === v ? "true" : "false", onclick: ev => { ev.stopPropagation(); setMark(t.id, q, s.c, mk === v ? null : v); } }, stepLabel(v, max)))));
   });
-  const head = isA ? "Antworten der Teams. Tippe die Punkte an, sie landen direkt im Spielstand." : "Wer hat schon geantwortet? Die Antworten selbst siehst du bei der Lösung.";
+  const head = isA ? (quiz.autoCheck ? "Automatisch geprüft. Tippe andere Punkte an, wenn du es anders siehst." : "Antworten der Teams. Tippe die Punkte an, sie landen direkt im Spielstand.") : "Wer hat schon geantwortet? Die Antworten selbst siehst du bei der Lösung.";
   return h("div", { class: "ans-drawer no-nav" }, h("p", { class: "ad-head" }, head), h("ul", { class: "ad-list" }, rows));
 }
 function refreshDrawer() {
@@ -2743,12 +2879,194 @@ function playSection(q) {
       h("div", { class: "qr-wrap" }, qrSvg(url, 168) || h("span", { class: "note" }, "QR-Code nicht verfügbar")),
       h("div", { class: "gap-s" },
         h("p", null, "Die Teams scannen den Code, tippen auf „Ich spiele mit“, wählen ihr Team und geben ihre Antworten ein. Bis zur Auflösung können sie sie noch ändern."),
-        h("p", null, "In der Präsentation öffnest du unten „Antworten“. Bei der Lösung siehst du dort, was jedes Team geschrieben hat, und tippst die Punkte an."),
+        h("p", null, "In der Präsentation öffnest du unten „Antworten“. Bei der Lösung siehst du dort, was jedes Team geschrieben hat, und kannst die Punkte ändern."),
+        h("label", { class: "check" }, h("input", { type: "checkbox", checked: q.autoCheck, onchange: e => { q.autoCheck = e.target.checked; saveQuizSoon(0); } }),
+          h("span", null, "Antworten automatisch prüfen und Punkte eintragen")),
+        h("p", { class: "note" }, "Kleine Tippfehler zählen als richtig. Bei unklaren Antworten steht „bitte prüfen“, dann entscheidest du."),
         h("p", { class: "note" }, "Niemand braucht dafür ein Konto. Wer den Link hat, kann mitspielen."),
         h("p", { class: "note link-line" }, url),
         h("div", { class: "row" }, h("button", { class: "btn", onclick: copy }, "Link kopieren")),
         connLine))
       : h("p", { class: "muted" }, (lotOn(q) ? "Lose zuerst die Teams aus, dann" : "Leg oben zuerst Teams an, dann") + " erscheint hier der QR-Code für die Handys."));
+}
+
+/* ---- Remote control: the host leads through the quiz with the phone ----
+   The presentation stays in charge. It sends the phone what is on the slide, the phone sends back what was tapped.
+   The secret only lives in this browser tab, so closing the tab ends the access. */
+const RM_KEY = "quizabend-leitung";
+let remote = null, remoteTimer = null, remoteSent = "", remoteQr = false;
+const remoteSecret = () => { try { return sessionStorage.getItem(RM_KEY); } catch (e) { return remote && remote.secret; } };
+const remoteUrl = secret => location.origin + location.pathname + "#leiter-" + secret;
+function startRemote(fresh) {
+  let secret = fresh ? null : remoteSecret();
+  if (!secret) {
+    secret = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+    try { sessionStorage.setItem(RM_KEY, secret); } catch (e) {}
+  }
+  if (remote) { if (remote.secret === secret) return; remote.line.leave(); }
+  const me = remote = { secret, linked: false, line: null };
+  me.line = cloud.remoteLine(secret, "h", m => { if (remote !== me) return; if (m) onRemoteCommand(m); else pushRemote(true); }, on => {
+    if (remote !== me || me.linked === on) return;
+    me.linked = on; if (on) remoteQr = false;
+    if (view.name === "quiz") softRender(); pushRemote(true);
+  });
+}
+function pushRemote(force) {
+  if (!remote) return;
+  if (force) remoteSent = "";
+  clearTimeout(remoteTimer);
+  remoteTimer = setTimeout(() => {
+    if (!remote || !remote.linked) return;
+    const d = remoteState(), key = JSON.stringify(d);
+    if (key !== remoteSent && remote.line.send(d)) remoteSent = key;
+  }, 60);
+}
+/* All buttons and fields on the current slide, in a fixed order */
+const slideControls = () => [...$("#stage").querySelectorAll(".slide .no-nav button, .slide .no-nav input")];
+const controlName = el => el.getAttribute("aria-label") || el.textContent.trim();
+function controlGroups() {
+  const groups = new Map();
+  slideControls().forEach((el, k) => {
+    const box = el.closest(".sc-row, .br-match, .lg-match, .dr-ctrl") || el.parentElement;
+    if (!groups.has(box)) {
+      const head = box.querySelector(".sc-name, h3"), text = sel => [...box.querySelectorAll(sel)].map(x => x.textContent.trim()).filter(Boolean).join(", ");
+      groups.set(box, { title: head ? [...head.childNodes].map(x => x.textContent.trim()).filter(Boolean).join(", ") : "", note: text(box.matches(".dr-ctrl") ? ":scope > span" : ".sc-sum, .sc-rank, .sc-total"), items: [] });
+    }
+    const input = el.tagName === "INPUT", name = controlName(el);
+    groups.get(box).items.push({ k, name, input, text: input ? "" : [...el.childNodes].map(x => x.textContent.trim()).filter(Boolean).join(", "), value: input ? el.value : "", ph: input ? el.placeholder : "",
+      side: input && box.matches(".lg-match") ? name.split(", ").slice(1).join(", ") : "", on: el.getAttribute("aria-pressed") === "true", off: el.disabled });
+  });
+  return [...groups.values()];
+}
+const numberWord = q => q.type === "music" ? "Song" : q.type === "sort" ? "Aufgabe" : q.type === "image" ? "Bild" : q.type === "translate" ? "Satz" : "Frage";
+/* What a slide is called on the phone */
+function slideTitle(s) {
+  const c = s.c ? s.c.name || "Ohne Namen" : "";
+  return { title: "Startfolie", lot: "Teams auslosen", cat: c, game: c, link: c + ": " + ((s.link && s.link.label) || "Link " + ((s.li || 0) + 1)), reveal: "Auflösung: " + c, draw: "Auslosung: " + c, bracket: "Turnier: " + c, score: "Punkte: " + c,
+    standing: "Zwischenstand", tie: "Stichfragen", tieq: "Stichfrage " + ((s.qi || 0) + 1), tiea: "Lösung zur Stichfrage " + ((s.qi || 0) + 1), end: "Endstand", split: "Punkte je Spiel" }[s.kind]
+    || (s.kind === "a" ? "Lösung " : numberWord(s.q) + " ") + (s.qi + 1) + " von " + s.n;
+}
+function solutionText(q) {
+  if (q.type === "mc") return LETTERS[q.correct] + ": " + (q.options[q.correct] || "");
+  if (q.type === "music") return [q.artist, q.title].map(x => x.trim()).filter(Boolean).join(" – ");
+  if (q.type === "image") return q.parts.map(p => p.text || "–").join("\n");
+  if (q.type === "sort") { const at = shuffled(q).map(x => x.k); return sortItems(q).map((it, k) => (k + 1) + ". " + SL[at.indexOf(k)] + ": " + it.text + (it.info.trim() ? " (" + it.info.trim() + ")" : "")).join("\n"); }
+  return q.answer;
+}
+function remoteState() {
+  const quiz = cur.quiz;
+  if (!quiz || view.name === "home") return { on: false, quiz: "", cats: [] };
+  if (!pres) return { on: false, quiz: quiz.title || "Quiz", cats: sortedCats().filter(catReady).map(c => ({ id: c.id, name: c.name || "Ohne Namen", color: c.color })) };
+  const s = pres.slides[pres.i], next = pres.slides[pres.i + 1], rows = [], add = (label, text, sol) => { if (String(text || "").trim()) rows.push({ label, text: String(text).trim(), sol: !!sol }); };
+  const d = { on: true, quiz: quiz.title || "Quiz", i: pres.i, n: pres.slides.length, cat: s.c ? s.c.name : "", color: s.c ? s.c.color : "#151933", title: slideTitle(s), next: next ? slideTitle(next) : "", rows, teams: [], groups: controlGroups(), table: [] };
+  if (s.kind === "q" || s.kind === "a") {
+    const q = s.q, isA = s.kind === "a", marks = quiz.marks || {}, max = qPoints(q);
+    add(numberWord(q), q.text || (q.type === "music" ? "Welcher Song läuft hier?" : q.type === "image" ? "Bild auf dem großen Bildschirm" : ""));
+    if (q.type === "mc") add("Antworten", q.options.map((o, k) => o.trim() ? LETTERS[k] + ": " + o : "").filter(Boolean).join("\n"));
+    if (q.type === "translate") { add("Zum Vorlesen" + (q.lang.trim() ? " (" + q.lang.trim() + ")" : ""), q.foreign); add("Deutsches Original", q.original); }
+    add("Lösung", solutionText(q), true); add("Punkte", ptsLabel(max) + (q.rule ? ", " + q.rule : "")); add("Fun Fact", q.fact);
+    d.q = q.id; d.locked = cur.locked.has(q.id);
+    d.teams = quiz.teams.map(t => { const e = (cur.answers[t.id] || {})[q.id], mk = (marks[t.id] || {})[q.id];
+      return { id: t.id, name: teamName(quiz, t), color: t.color, ans: fmtAns(q, e), vd: verdictOf(q, e), mark: typeof mk === "number" ? mk : null, steps: isA ? markSteps(q).map(v => [v, stepLabel(v, max)]) : [] }; });
+  } else if (s.kind === "game") { add("Regeln", s.c.rules); add("Material", s.c.material); add("Dauer", s.c.minutes ? "ca. " + fmt(s.c.minutes) + " Minuten" : ""); }
+  else if (s.kind === "cat") add("Vorbereitet von", s.c.author);
+  else if (s.kind === "tieq" || s.kind === "tiea") { add("Frage", s.q.text); add("Lösung", fmt(s.q.answer) + (s.q.unit.trim() ? " " + s.q.unit.trim() : ""), true); add("Fun Fact", s.q.fact); }
+  else if (quiz.teams.length && ["standing", "end", "split"].includes(s.kind)) d.table = (s.kind === "standing" ? ranking(quiz, s.upto) : finalRanking(quiz, s.cats)).map(r => ({ place: r.place, name: teamName(quiz, r.t), color: r.t.color, pts: ptsLabel(r.pts) }));
+  return d;
+}
+function onRemoteCommand(m) {
+  if (m.c === "start" && !pres && cur.quiz && view.name !== "home") startPresent(typeof m.cat === "string" ? m.cat : null);
+  else if (pres && m.at === pres.i) {
+    /* the slide number guards against taps that belong to an earlier slide */
+    if (m.c === "go") go(m.d < 0 ? -1 : 1);
+    else if (m.c === "stop") stopPresent();
+    else if (m.c === "mark") {
+      const s = pres.slides[pres.i];
+      if (s.kind === "a" && s.q.id === m.q && cur.quiz.teams.some(t => t.id === m.t) && (m.v === null || markSteps(s.q).includes(m.v))) setMark(m.t, s.q, s.c, m.v);
+    } else if (m.c === "tap") {
+      const el = slideControls()[m.k];
+      if (el && !el.disabled && controlName(el) === m.name) {
+        if (el.tagName === "INPUT") { el.value = String(m.v ?? "").slice(0, 20); el.dispatchEvent(new Event("input", { bubbles: true })); }
+        else el.click();
+      }
+    }
+  }
+  pushRemote(true);
+}
+function remoteSection(cats) {
+  if (!cats.some(catReady)) return null;
+  const on = remote && remote.linked, show = remoteQr && remote;
+  return h("section", { class: "stack", style: "margin-top:26px" }, h("h2", { class: "h2" }, "Mit dem Handy durchs Quiz leiten"),
+    h("p", { class: "muted" }, "Dein Handy wird zur Fernbedienung, während die Präsentation hier am Laptop läuft. Du blätterst weiter, siehst Fragen mit Lösung und die Antworten der Teams und vergibst Punkte."),
+    on ? h("p", { role: "status" }, "✓ Dein Handy ist verbunden.") : null,
+    show ? h("div", { class: "play-box" }, h("div", { class: "qr-wrap" }, qrSvg(remoteUrl(remote.secret), 200, "QR-Code für die Fernbedienung") || h("span", { class: "note" }, "QR-Code nicht verfügbar")),
+      h("div", { class: "gap-s" }, h("p", null, h("strong", null, "Nur für dich: "), "Wer diesen Code scannt, sieht alle Lösungen und kann das Quiz steuern. Scann ihn, bevor du den Bildschirm auf den Fernseher überträgst."),
+        h("p", { class: "note" }, "Du musst dich am Handy nicht anmelden. Der Code gilt, solange dieser Tab offen ist."),
+        h("p", { class: "note link-line" }, remoteUrl(remote.secret)))) : null,
+    h("div", { class: "row" },
+      h("button", { class: "btn", "aria-expanded": show ? "true" : "false", onclick: () => { if (!show) startRemote(); remoteQr = !show; render(); } }, show ? "QR-Code verbergen" : "QR-Code für mein Handy zeigen"),
+      remote ? h("button", { class: "btn btn-ghost", onclick: () => { startRemote(true); remoteQr = true; render(); toast("Neuer Code erstellt. Der alte gilt nicht mehr."); } }, "Neuen Code erstellen") : null));
+}
+/* Keeps the screen on while the quiz is running */
+let awake = null, wantAwake = false;
+async function keepAwake(on) {
+  wantAwake = on;
+  try {
+    if (on && navigator.wakeLock && document.visibilityState === "visible") { const l = await navigator.wakeLock.request("screen"); if (wantAwake) awake = l; else l.release(); }
+    else if (!on && awake) { const l = awake; awake = null; await l.release(); }
+  } catch (e) { /* not possible on this device */ }
+}
+document.addEventListener("visibilitychange", () => { if (wantAwake && document.visibilityState === "visible") keepAwake(true); });
+
+/* Phone side */
+let rm = null;
+function openRemote(secret) {
+  view = { name: "remote" };
+  const me = rm = { st: null, linked: false, slow: false, wait: null };
+  setTimeout(() => { if (!me.st) { me.slow = true; softRender(); } }, 6000);
+  me.line = cloud.remoteLine(secret, "l", m => {
+    if (!m) { me.line.send({ c: "hallo" }); return; }
+    clearTimeout(me.wait); const moved = !me.st || me.st.i !== m.i || me.st.on !== m.on;
+    me.st = m; if (moved) { if (isEditing()) document.activeElement.blur(); render(); window.scrollTo(0, 0); } else softRender();
+  }, on => { if (me.linked === on) return; me.linked = on; if (on) me.line.send({ c: "hallo" }); softRender(); });
+  keepAwake(true); render();
+}
+function tell(m) {
+  if (rm.st && rm.st.on) m.at = rm.st.i;
+  if (!rm.line.send(m)) { toast("Gerade keine Verbindung. Versuch es gleich nochmal."); return; }
+  clearTimeout(rm.wait); rm.wait = setTimeout(() => toast("Der Laptop antwortet nicht. Ist die App dort noch offen?"), 4000);
+}
+function renderRemote() {
+  const app = $("#app"), d = rm.st, main = h("main", { class: "wrap stack rm" });
+  if (!rm.linked) main.append(h("p", { class: "banner", role: "status" }, d || rm.slow ? "Der Laptop ist nicht verbunden. Lass die App dort offen. Falls ein neuer Code erstellt wurde, scann ihn neu." : "Verbindung zum Laptop wird aufgebaut …"));
+  if (!d) { app.replaceChildren(topBar(null), main); return; }
+  if (!d.on) {
+    main.append(h("p", { class: "muted" }, "Fernbedienung"), h("h1", { class: "h1" }, d.quiz || "Kein Quiz geöffnet"));
+    if (!d.quiz) main.append(h("p", { class: "muted" }, "Öffne am Laptop das Quiz, das du spielen willst."));
+    else if (!d.cats.length) main.append(h("p", { class: "muted" }, "In diesem Quiz gibt es noch keine Fragen."));
+    else main.append(h("button", { class: "btn btn-primary btn-big", onclick: () => tell({ c: "start" }) }, icon("play"), "Präsentation starten"),
+      h("p", { class: "note" }, "Für das Vollbild drückst du am Laptop die Taste F."),
+      h("h2", { class: "h2" }, "Oder ab einer Kategorie"),
+      h("div", { class: "team-pick" }, d.cats.map(c => h("button", { class: "btn", onclick: () => tell({ c: "start", cat: c.id }) }, h("i", { class: "sc-dot", style: "background:" + c.color }), " ", c.name))));
+    app.replaceChildren(topBar(null), main); return;
+  }
+  main.append(h("div", { class: "rm-slide", style: "--c:" + d.color + ";--ci:" + inkOn(d.color) }, h("span", null, (d.cat && !d.title.includes(d.cat) ? d.cat + ", " : "") + "Folie " + (d.i + 1) + " von " + d.n), h("strong", null, d.title)));
+  if (d.rows.length) main.append(h("section", { class: "card stack" }, d.rows.map(x => h("div", { class: "rm-row" + (x.sol ? " is-sol" : "") }, h("span", null, x.label), h("p", null, x.text)))));
+  if (d.teams.length) main.append(h("section", { class: "card" }, h("h2", { class: "h2" }, "Antworten der Teams"), d.teams.map(t => h("div", { class: "rm-team" },
+    h("h3", null, h("i", { class: "sc-dot", style: "background:" + t.color }), t.name, t.vd ? h("b", { class: "ad-v v-" + t.vd }, VERDICT[t.vd]) : null),
+    h("p", { class: t.ans ? "ad-ans" : "muted-ink" }, t.ans || "noch keine Antwort"),
+    t.steps.length ? h("div", { class: "rm-btns", role: "group", "aria-label": "Punkte für " + t.name }, t.steps.map(([v, l]) =>
+      h("button", { class: "ad-mark", "aria-pressed": t.mark === v ? "true" : "false", onclick: () => tell({ c: "mark", t: t.id, q: d.q, v: t.mark === v ? null : v }) }, l))) : null))));
+  if (d.groups.length) main.append(h("section", { class: "card" }, d.groups.map(g => h("div", { class: "rm-team" }, g.title ? h("h3", null, g.title) : null,
+    h("div", { class: "rm-btns" }, g.items.map(x => x.input
+      ? h("label", { class: "field" }, x.side ? h("span", null, x.side) : null, h("input", { class: "input", inputmode: "decimal", autocomplete: "off", value: x.value, placeholder: x.ph, "aria-label": x.name, disabled: x.off ? "" : null, onchange: e => tell({ c: "tap", k: x.k, name: x.name, v: e.target.value }) }))
+      : h("button", { class: "ad-mark", "aria-label": x.name, "aria-pressed": x.on ? "true" : "false", disabled: x.off ? "" : null, onclick: () => tell({ c: "tap", k: x.k, name: x.name }) }, x.text))),
+    g.note ? h("p", { class: "note" }, g.note) : null))));
+  if (d.table.length) main.append(h("section", { class: "card" }, d.table.map(r => h("div", { class: "rm-team" }, h("h3", null, r.place + ".", h("i", { class: "sc-dot", style: "background:" + r.color }), r.name, h("span", { class: "note" }, r.pts))))));
+  main.append(h("button", { class: "btn btn-ghost", onclick: () => tell({ c: "stop" }) }, icon("close"), "Präsentation beenden"));
+  app.replaceChildren(topBar(null), main, h("nav", { class: "rm-nav", "aria-label": "Blättern" },
+    h("button", { class: "btn", disabled: d.i === 0 ? "" : null, onclick: () => tell({ c: "go", d: -1 }) }, icon("back"), "Zurück"),
+    h("button", { class: "btn btn-primary", disabled: d.next ? null : "", onclick: () => tell({ c: "go", d: 1 }) }, d.next ? h("span", { class: "rm-next" }, "Weiter", h("small", null, d.next)) : "Letzte Folie", icon("next"))));
 }
 
 /* ---- Join screen and player view ---- */
@@ -2924,7 +3242,7 @@ function startPresent(fromCatId) {
   if (!slides.cats.length) { toast("Füge zuerst Fragen oder ein Spiel hinzu."); return; }
   pres = { slides, i: slides.startAt || 0, showAns: false };
   const st = $("#stage"); st.hidden = false; document.body.style.overflow = "hidden";
-  drawSlide(); st.setAttribute("tabindex", "-1"); st.focus();
+  drawSlide(); st.setAttribute("tabindex", "-1"); st.focus(); keepAwake(true);
 }
 function drawSlide() {
   const st = $("#stage"), s = pres.slides[pres.i];
@@ -2937,7 +3255,7 @@ function drawSlide() {
     h("span", { class: "count" }, (pres.i + 1) + " / " + pres.slides.length),
     canFs ? h("button", { "aria-label": "Vollbild", onclick: e => { e.stopPropagation(); toggleFs(); } }, icon("full")) : null,
     h("button", { onclick: e => { e.stopPropagation(); stopPresent(); } }, icon("close"), "Beenden"));
-  lockFor(s); publishLive(s);
+  lockFor(s); autoMark(s); publishLive(s);
   const ab = drawerBtn(s); if (ab) ctrl.insertBefore(ab, ctrl.querySelector(".count"));
   const sl = slideEl(s, pres.slides);
   if (s.kind !== "score") sl.addEventListener("click", e => {
@@ -2947,6 +3265,7 @@ function drawSlide() {
   st.replaceChildren(sl, ...[barEl(), drawerEl(s)].filter(Boolean), ctrl);
   fitSlide(sl);
   requestAnimationFrame(() => fitSlide(sl));
+  pushRemote();
 }
 /* Shrinks the slide content until it fits the screen; scrolling stays as a fallback */
 function fitSlide(sl) {
@@ -2985,7 +3304,7 @@ function go(d) { if (!pres) return; if (nearEnd(pres.i + d) || nearEnd(pres.i)) 
 function stopPresent() {
   pres = null; const st = $("#stage"); st.hidden = true; st.replaceChildren(); document.body.style.overflow = "";
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  softRender();
+  keepAwake(false); softRender(); pushRemote();
 }
 function toggleFs() {
   try {
