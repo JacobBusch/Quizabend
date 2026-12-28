@@ -415,6 +415,29 @@ p{margin:0}
 .pl-cat strong{font-family:var(--display);font-size:1.5rem;line-height:1.15}
 .pl-q{font-size:1.1rem;font-weight:700}
 .pl-card.is-locked{opacity:.7}
+.pl-card.has-sol{opacity:1}
+.pl-pic{position:relative;border-radius:10px;overflow:hidden;background:#0E1124;line-height:0}
+.pl-pic img{width:100%;max-height:62vh;object-fit:contain}
+.pl-pic img+img{position:absolute;inset:0;height:100%;max-height:none}
+.pl-sol{display:grid;gap:4px;padding:12px 14px;border-radius:10px;background:var(--surface2)}
+.pl-sol span{color:var(--muted);font-size:.9rem}
+.pl-sol strong{font-size:1.15rem;white-space:pre-line;overflow-wrap:anywhere}
+.pl-got{font-weight:800}
+.pl-rank{list-style:none;margin:0;padding:0}
+.pl-rank li{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.pl-rank li:first-child{border-top:0}
+.pl-rank li.me{font-weight:800}
+.pl-rank b{margin-left:auto;white-space:nowrap}
+/* Who takes part and who has answered */
+.p-bar.crew{background:rgba(0,0,0,.32);color:#fff}
+.crew .crew-off{opacity:.5}
+.crew .crew-ok{color:#7BE495;font-size:1.1em;line-height:1}
+.oc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;background:#fff;color:#171A2C;border-radius:14px;padding:10px 16px}
+.oc-list{list-style:none;margin:0;padding:0;display:grid;gap:8px;width:100%;max-width:1100px}
+.oc-row h3{margin:0;font-size:clamp(1rem,2.4vmin,1.4rem);display:flex;gap:8px;align-items:center}
+.oc-row p{margin:0;font-size:clamp(1rem,2.4vmin,1.4rem);overflow-wrap:anywhere;white-space:pre-line}
+.oc-row .ad-marks{grid-column:2;grid-row:1/span 2}
+@media (max-width:640px){.oc-row{grid-template-columns:minmax(0,1fr)}.oc-row .ad-marks{grid-column:1;grid-row:auto;justify-content:flex-start}}
 .pl-opts{display:grid;gap:8px}
 .pl-opt,.pl-item{text-align:left;min-height:48px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);cursor:pointer;width:100%}
 .pl-opt[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -471,7 +494,7 @@ p{margin:0}
 <script src="lib/qrcode.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
-<script src="cloud.js?v=2"></script>
+<script src="cloud.js?v=3"></script>
 <script>
 (() => {
 "use strict";
@@ -601,7 +624,7 @@ function normQuiz(q) {
     pointsPerCat: num(q.pointsPerCat) || 10, createdAt: Number(q.createdAt) || 0,
     teams: (Array.isArray(q.teams) ? q.teams : []).filter(t => t && t.id).map(t => Object.assign({ id: String(t.id), name: String(t.name ?? ""), color: String(t.color || COLORS[0]) }, Array.isArray(t.m) ? { m: t.m.map(String) } : null)), lot: normLot(q.lot),
     scores: (q.scores && typeof q.scores === "object" && !Array.isArray(q.scores)) ? clone(q.scores) : {},
-    marks: normMarks(q.marks), auto: normMarks(q.auto), autoCheck: q.autoCheck !== false, songLinks: q.songLinks === true, bar: q.bar === true, solo: q.solo === true, draws: normDraws(q.draws), results: normResults(q.results), picks: normResults(q.picks), brackets: normBrackets(q.brackets), league: normLeague(q.league), tiebreak: normTiebreak(q.tiebreak), guesses: normGuesses(q.guesses),
+    marks: normMarks(q.marks), auto: normMarks(q.auto), done: normMarks(q.done), autoCheck: q.autoCheck !== false, songLinks: q.songLinks === true, bar: q.bar === true, solo: q.solo === true, draws: normDraws(q.draws), results: normResults(q.results), picks: normResults(q.picks), brackets: normBrackets(q.brackets), league: normLeague(q.league), tiebreak: normTiebreak(q.tiebreak), guesses: normGuesses(q.guesses),
     placePts: (Array.isArray(q.placePts) && q.placePts.length ? q.placePts : PLACE_PTS).slice(0, 20).map(v => Math.max(0, num(v))) };
 }
 /* Teams drawn once for the whole quiz: who plays, how large the teams should be, and the
@@ -971,7 +994,7 @@ let store = null, assetsApi = null, dbRef = null, amOwner = false;
 const uploading = new Set();
 let view = { name: "boot" };
 let home = { quizzes: [], loaded: false, slow: false, creating: false, unsub: null, timer: null };
-let cur = { qid: null, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, slow: false, unsubs: [], timer: null, answers: {}, locked: new Set(), live: null, liveLoaded: false, liveSent: "", inboxIds: [], room: null };
+let cur = { qid: null, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, slow: false, unsubs: [], timer: null, answers: {}, locked: new Set(), grace: new Map(), live: null, liveLoaded: false, liveSent: "", inboxIds: [], room: null };
 let ui = { quizPanel: null, catPanel: null, importText: "", importMsg: "" };
 const dirtyCats = new Set(); const catTimers = {};
 let quizDirty = false, quizTimer = null;
@@ -1092,7 +1115,7 @@ function goHome() {
 function openQuiz(qid) {
   if (cur.qid !== qid) {
     leaveQuiz();
-    cur = { qid, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, slow: false, unsubs: [], timer: null, answers: {}, locked: new Set(), live: null, liveLoaded: false, liveSent: "", inboxIds: [], room: null };
+    cur = { qid, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, slow: false, unsubs: [], timer: null, answers: {}, locked: new Set(), grace: new Map(), live: null, liveLoaded: false, liveSent: "", inboxIds: [], room: null };
     watchPlay(qid);
     cur.timer = setTimeout(() => { if (!cur.loadedQuiz) { cur.slow = true; softRender(); } }, 10000);
     cur.unsubs.push(store.watchQuiz(qid, (q, meta) => {
@@ -1274,6 +1297,71 @@ function backupSection() {
 }
 function hashStr(s) { let x = 0; for (const ch of String(s)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x; }
 
+/* ---------- Copies ---------- */
+let copyBusy = false, copyTargets = null;
+/* Every copy gets its own ids and its own picture files, so deleting the original does not break it */
+async function copyOfCat(c, files) {
+  const d = clone(c); d.id = uid(); d.createdAt = Date.now();
+  for (const q of d.questions) {
+    q.id = uid();
+    for (const im of [...q.images, q.reveal, q.morph]) if (im && !/^data:/.test(im.url || "")) { im.id = await cloud.images.copy(im.id); files.push(im.id); }
+  }
+  return d;
+}
+const bodyOf = d => { const o = clone(d); delete o.id; return o; };
+async function runCopy(work) {
+  if (copyBusy) return;
+  copyBusy = true; softRender();
+  const files = []; let undo = null, after = null;
+  try { after = await work(files, f => { undo = f; }); }
+  catch (e) {
+    if (undo) await undo().catch(() => {});
+    files.forEach(id => cloud.images.delete(id).catch(() => {}));
+    toast("Das Kopieren hat nicht geklappt. Prüfe deine Verbindung und versuch es nochmal.");
+  }
+  copyBusy = false; if (after) after(); else softRender();
+}
+/* Settings, categories, games and tiebreak questions, but no teams, scores or answers */
+function copyQuiz() {
+  const src = clone(cur.quiz), cats = clone(sortedCats());
+  runCopy(async (files, onFail) => {
+    const id = uid(), q = normQuiz({ id, title: (src.title || "Ohne Titel") + " (Kopie)", subtitle: src.subtitle, revealMode: src.revealMode, pointsPerCat: src.pointsPerCat, createdAt: Date.now(),
+      autoCheck: src.autoCheck, songLinks: src.songLinks, bar: src.bar, solo: src.solo, placePts: src.placePts, tiebreak: src.tiebreak });
+    const list = []; for (const c of cats) list.push(await copyOfCat(c, files));
+    onFail(() => cloud.db.doc("quizzes/" + id).delete());
+    await cloud.db.doc("quizzes/" + id).set(bodyOf(q));
+    for (const c of list) await cloud.db.doc("quizzes/" + id + "/categories/" + c.id).set(bodyOf(c));
+    return () => { toast("Quiz kopiert."); if (view.name === "quiz" && view.qid === src.id) openQuiz(id); else softRender(); };
+  });
+}
+function openCopy() {
+  ui.catPanel = "copy"; copyTargets = null; render();
+  readOnce("quizzes").then(l => { copyTargets = l.map(x => ({ id: x.id, title: x.data.title || "Ohne Titel" })).sort((a, b) => a.title.localeCompare(b.title, "de")); softRender(); })
+    .catch(() => { ui.catPanel = null; softRender(); toast("Deine Quizze lassen sich gerade nicht laden. Versuch es gleich nochmal."); });
+}
+function copyCatTo(cat, qid, title) {
+  const src = clone(cat), here = cur.qid;
+  runCopy(async files => {
+    const c = await copyOfCat(src, files);
+    const others = qid === cur.qid ? cur.cats : (await readOnce("quizzes/" + qid + "/categories")).map(x => normCat(Object.assign({ id: x.id }, x.data)));
+    const used = new Set(others.map(x => x.color));
+    if (used.has(c.color)) c.color = COLORS.find(x => !used.has(x)) || COLORS[others.length % COLORS.length];
+    c.pos = others.reduce((m, x) => Math.max(m, x.pos), 0) + 1;
+    if (qid === here) c.name = (c.name || "Ohne Namen") + " (Kopie)";
+    await cloud.db.doc("quizzes/" + qid + "/categories/" + c.id).set(bodyOf(c));
+    return () => { ui.catPanel = null; toast("Kopiert nach „" + title + "“."); softRender(); };
+  });
+}
+function copyPanel(cat) {
+  if (!copyTargets) return h("p", { class: "muted" }, "Quizze werden geladen …");
+  const sel = h("select", { class: "select", disabled: copyBusy ? "" : null }, copyTargets.map(t => h("option", { value: t.id }, t.title + (t.id === cur.qid ? " (dieses Quiz)" : ""))));
+  const other = copyTargets.find(t => t.id !== cur.qid); if (other) sel.value = other.id;
+  return h("div", { class: "panel stack" }, h("label", { class: "field" }, h("span", null, "In welches Quiz kopieren?"), sel),
+    h("p", { class: "note" }, "Das Original bleibt unverändert. Bilder werden mitkopiert."),
+    h("div", { class: "row" }, h("button", { class: "btn btn-primary", disabled: copyBusy ? "" : null, onclick: () => copyCatTo(cat, sel.value, copyTargets.find(t => t.id === sel.value).title) }, copyBusy ? "Wird kopiert …" : "Kopieren"),
+      h("button", { class: "btn btn-ghost", disabled: copyBusy ? "" : null, onclick: () => { ui.catPanel = null; render(); } }, "Abbrechen")));
+}
+
 /* ---------- Quiz view ---------- */
 function renderQuiz() {
   const app = $("#app");
@@ -1327,6 +1415,7 @@ function renderQuiz() {
         h("button", { class: "btn", "aria-expanded": ui.quizPanel === "export" ? "true" : "false", onclick: () => togglePanel("export") }, "Als Text exportieren")),
       panel, teamsSection(q, cats), tieSection(q, cats), playSection(q), remoteSection(cats),
       h("div", { class: "row", style: "margin-top:26px" }, h("button", { class: "btn", onclick: () => window.print() }, "Drucken oder als PDF sichern"), h("span", { class: "note" }, "Jede Folie wird zu einer Seite.")),
+      h("div", { class: "row" }, h("button", { class: "btn", disabled: copyBusy ? "" : null, onclick: copyQuiz }, copyBusy ? "Wird kopiert …" : "Quiz kopieren"), h("span", { class: "note" }, "Mit allen Fragen und Bildern, aber ohne Teams, Punkte und Antworten.")),
       h("div", { style: "margin-top:30px" }, ui.quizPanel === "delete"
         ? h("div", { class: "panel stack", style: "border-color:var(--danger)" },
             h("p", null, "„" + (q.title || "Ohne Titel") + "“ mit allen Kategorien und Fragen endgültig löschen?"),
@@ -1346,7 +1435,7 @@ async function deleteQuiz() {
   const qid = cur.qid, ids = cur.cats.map(c => c.id);
   cur.cats.forEach(c => c.questions.forEach(dropQAssets));
   ids.forEach(id => { clearTimeout(catTimers[id]); dirtyCats.delete(id); });
-  goHome(); cur = { qid: null, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, unsubs: [], answers: {}, locked: new Set(), live: null, liveLoaded: false, inboxIds: [], room: null };
+  goHome(); cur = { qid: null, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, unsubs: [], answers: {}, locked: new Set(), grace: new Map(), live: null, liveLoaded: false, inboxIds: [], room: null };
   try { await store.delQuiz(qid); toast("Quiz gelöscht."); } catch (e) { writeError(e); }
 }
 
@@ -1535,7 +1624,7 @@ function teamsSection(q, cats) {
     h("input", { class: "input", "data-team": t.id, value: t.name, placeholder: unitWord(q) + " " + (i + 1), "aria-label": "Name von " + unitWord(q) + " " + (i + 1), maxlength: "40",
       oninput: e => { t.name = e.target.value; saveQuizSoon(); } }),
     h("span", { class: "team-total" }, ptsLabel(teamTotal(q, t.id, cats))),
-    h("button", { class: "icon-btn", "aria-label": unitWord(q) + " " + (i + 1) + " entfernen", onclick: () => { q.teams.splice(i, 1); delete q.scores[t.id]; [q.results, q.picks].forEach(m => Object.values(m).forEach(g => { delete g[t.id]; })); if (q.marks) delete q.marks[t.id]; delete q.auto[t.id]; saveQuizSoon(0); render(); } }, icon("trash")))))
+    h("button", { class: "icon-btn", "aria-label": unitWord(q) + " " + (i + 1) + " entfernen", onclick: () => { q.teams.splice(i, 1); delete q.scores[t.id]; [q.results, q.picks].forEach(m => Object.values(m).forEach(g => { delete g[t.id]; })); if (q.marks) delete q.marks[t.id]; delete q.auto[t.id]; delete q.done[t.id]; saveQuizSoon(0); render(); } }, icon("trash")))))
     : h("p", { class: "muted" }, (q.solo ? "Füge alle Mitspieler hinzu, dann" : "Leg Teams an, dann") + " trägst du nach jeder Runde direkt in der Präsentation die Punkte ein.");
   let table = null;
   if (q.teams.length && cats.length) {
@@ -1569,7 +1658,7 @@ function teamsSection(q, cats) {
     table,
     (hasScores || Object.keys(cur.answers || {}).length || (cur.locked && cur.locked.size)) ? (ui.quizPanel === "reset"
       ? h("div", { class: "panel stack", style: "border-color:var(--danger)" }, h("p", null, "Alle eingetragenen Punkte und Rundenergebnisse, die Auslosungen und die Antworten von den Handys löschen? Die " + (q.solo ? "Spieler" : "Teams") + " bleiben erhalten, die Fragen sind danach wieder offen."),
-          h("div", { class: "row" }, h("button", { class: "btn btn-danger-solid", onclick: () => { q.scores = {}; q.marks = {}; q.auto = {}; q.draws = {}; q.results = {}; q.picks = {}; q.brackets = {}; q.league = {}; q.guesses = {}; resetPlay(); ui.quizPanel = null; saveQuizSoon(0); render(); toast("Punkte und Antworten zurückgesetzt."); } }, "Punkte löschen"),
+          h("div", { class: "row" }, h("button", { class: "btn btn-danger-solid", onclick: () => { q.scores = {}; q.marks = {}; q.auto = {}; q.done = {}; q.draws = {}; q.results = {}; q.picks = {}; q.brackets = {}; q.league = {}; q.guesses = {}; resetPlay(); ui.quizPanel = null; saveQuizSoon(0); render(); toast("Punkte und Antworten zurückgesetzt."); } }, "Punkte löschen"),
             h("button", { class: "btn btn-ghost", onclick: () => togglePanel(null) }, "Abbrechen")))
       : h("button", { class: "btn btn-ghost btn-danger", onclick: () => togglePanel("reset") }, "Punkte zurücksetzen")) : null);
 }
@@ -1730,7 +1819,8 @@ function renderCat() {
       game ? null : h("div", { class: "card", style: "padding:12px 14px" }, h("div", { class: "sumline" }, sumEl, hintEl), meter),
       ...qs,
       game ? null : h("div", { class: "row" }, h("button", { class: "btn", onclick: addQ }, icon("plus"), addLabel)),
-      h("div", { style: "margin-top:30px" }, ui.catPanel === "delete"
+      h("div", { style: "margin-top:30px" }, ui.catPanel === "copy" ? copyPanel(cat) : h("button", { class: "btn", onclick: openCopy }, game ? "Spiel kopieren" : "Kategorie kopieren")),
+      h("div", { style: "margin-top:14px" }, ui.catPanel === "delete"
         ? h("div", { class: "panel stack", style: "border-color:var(--danger)" },
             h("p", null, game ? "Spiel „" + (cat.name || "ohne Namen") + "“ löschen?" : "Kategorie „" + (cat.name || "ohne Namen") + "“ mit " + cat.questions.length + " Fragen löschen?"),
             h("div", { class: "row" }, h("button", { class: "btn btn-danger-solid", onclick: () => { deleteCat(cat.id); openQuiz(cur.qid); toast(game ? "Spiel gelöscht." : "Kategorie gelöscht."); } }, "Löschen"),
@@ -2411,7 +2501,7 @@ function slideEl(s, all) {
         game ? null : h("span", { class: "sc-of" }, "von " + fmt(target)), tot);
     }));
     el.append(h("div", { class: "s-top" }, h("span", null, s.c.name), h("span", null, "Punkte eintragen")),
-      h("div", { class: "s-body no-nav" }, h("h2", { class: "s-q small", style: "opacity:1" }, opts.length ? "Auswahl antippen und " + (s.c.unit.trim() || "Ergebnis") + " eintragen. Die " + (s.c.highWins ? "höchste" : "niedrigste") + " Punktzahl gewinnt." + (dr && !drawn ? " Es sind noch keine Teams ausgelost." : "") : byRound ? (s.c.unit.trim() || (s.c.rounds > 1 ? "Ergebnisse" : "Ergebnis")) + (s.c.rounds > 1 ? " je " + turnName(s.c) + ", die " + (s.c.highWins ? "höchste" : "niedrigste") + " Summe gewinnt." : " eintragen, der " + (s.c.highWins ? "höchste" : "niedrigste") + " Wert gewinnt.") + (dr && !drawn ? " Es sind noch keine Teams ausgelost." : "") : game ? "Wer hat welchen Platz belegt?" + (drawn ? " Die Punkte bekommt jeder im Team." : dr ? " Es sind noch keine Teams ausgelost." : "") : "Wie viele Punkte hat " + (quiz.solo ? "jeder" : "jedes Team") + " in dieser Kategorie?"), list));
+      h("div", { class: "s-body no-nav" }, openCheckBox(s.c), h("h2", { class: "s-q small", style: "opacity:1" }, opts.length ? "Auswahl antippen und " + (s.c.unit.trim() || "Ergebnis") + " eintragen. Die " + (s.c.highWins ? "höchste" : "niedrigste") + " Punktzahl gewinnt." + (dr && !drawn ? " Es sind noch keine Teams ausgelost." : "") : byRound ? (s.c.unit.trim() || (s.c.rounds > 1 ? "Ergebnisse" : "Ergebnis")) + (s.c.rounds > 1 ? " je " + turnName(s.c) + ", die " + (s.c.highWins ? "höchste" : "niedrigste") + " Summe gewinnt." : " eintragen, der " + (s.c.highWins ? "höchste" : "niedrigste") + " Wert gewinnt.") + (dr && !drawn ? " Es sind noch keine Teams ausgelost." : "") : game ? "Wer hat welchen Platz belegt?" + (drawn ? " Die Punkte bekommt jeder im Team." : dr ? " Es sind noch keine Teams ausgelost." : "") : "Wie viele Punkte hat " + (quiz.solo ? "jeder" : "jedes Team") + " in dieser Kategorie?"), list));
   } else if (s.kind === "standing") {
     el.append(h("div", { class: "slide-center", style: "width:100%" },
       h("p", { class: "k-count" }, "Nach " + (s.ci + 1) + " von " + s.ncat + " " + roundWord(all.cats, true)),
@@ -2533,6 +2623,27 @@ function slideEl(s, all) {
   }
   return el;
 }
+/* Who takes part by phone, and who has answered the question on the slide. Without phones there is nothing to show. */
+function crewList(s) {
+  const quiz = cur.quiz;
+  if (!quiz || !quiz.teams.length || !["title", "lot", "cat", "q"].includes(s.kind)) return [];
+  const conn = connectedTeams(), list = quiz.teams.map(t => ({ t, on: conn.has(t.id), done: s.kind === "q" && !ansEmpty((cur.answers[t.id] || {})[s.q.id]) }));
+  return list.some(x => x.on || x.done) ? list : [];
+}
+function crewEl(s) {
+  const list = crewList(s); if (!list.length) return null;
+  const isQ = s.kind === "q", closed = isQ && cur.locked.has(s.q.id), yes = x => isQ ? x.done : x.on, n = list.filter(yes).length;
+  return h("ul", { class: "p-bar crew", "aria-label": isQ ? "Wer schon geantwortet hat" : "Wer mitspielt" },
+    h("li", null, (closed ? "Frage geschlossen, geantwortet: " : isQ ? "Geantwortet: " : "Dabei: ") + n + " von " + list.length),
+    list.map(x => h("li", { class: yes(x) ? null : "crew-off" }, h("i", { class: "sc-dot", style: "background:" + x.t.color }), h("span", { class: "p-name" }, teamName(cur.quiz, x.t)),
+      yes(x) ? h("span", { class: "crew-ok", role: "img", "aria-label": isQ ? "hat geantwortet" : "ist dabei" }, "✓") : null)));
+}
+function refreshCrew() {
+  if (!pres) return;
+  const st = $("#stage"), old = st.querySelector(".crew"), nb = crewEl(pres.slides[pres.i]);
+  if (old && nb) old.replaceWith(nb); else if (old) old.remove(); else if (nb) st.querySelector(".slide").after(nb);
+  if (!old !== !nb) requestAnimationFrame(() => fitSlide(st.querySelector(".slide")));
+}
 /* Running score, shown under every slide */
 function barEl() {
   const quiz = cur.quiz;
@@ -2542,7 +2653,7 @@ function barEl() {
     h("span", { class: "p-name" }, teamName(quiz, r.t)), h("b", null, fmt(r.pts)))));
 }
 function refreshBar() {
-  const old = $("#stage").querySelector(".p-bar"), nb = barEl();
+  const old = $("#stage").querySelector(".p-bar:not(.crew)"), nb = barEl();
   if (old && nb) old.replaceWith(nb);
 }
 function renderPrintDeck() {
@@ -2699,6 +2810,35 @@ function autoMark(s) {
   }
   if (changed) saveQuizSoon(0);
 }
+/* Unclear answers the host has not decided on yet. Teams whose score was typed by hand are left out. */
+function openChecks(c, only) {
+  const quiz = cur.quiz, out = [];
+  if (!quiz.autoCheck || isGame(c)) return out;
+  const qs = c.questions.filter(hasContent);
+  for (const t of quiz.teams) {
+    const marks = quiz.marks[t.id] || {}, seen = quiz.auto[t.id] || {}, done = quiz.done[t.id] || {}, score = getScore(quiz, t.id, c.id);
+    const given = c.questions.map(q => marks[q.id]).filter(v => typeof v === "number");
+    if (score != null && (!given.length || Math.abs(score - given.reduce((a, b) => a + b, 0)) > 0.011)) continue;
+    qs.forEach((q, qi) => {
+      if ((only && q !== only) || done[q.id] || seen[q.id] == null) return;
+      if (typeof marks[q.id] === "number" && marks[q.id] !== seen[q.id]) return;
+      const e = (cur.answers[t.id] || {})[q.id];
+      if (!ansEmpty(e) && checkAnswer(q, e).state === "check") out.push({ t, q, qi, e, mark: marks[q.id] });
+    });
+  }
+  return out.sort((a, b) => a.qi - b.qi);
+}
+const isOpenCheck = (tid, q, c) => openChecks(c, q).some(x => x.t.id === tid);
+function openCheckBox(c) {
+  const all = openChecks(c), quiz = cur.quiz; if (!all.length) return null;
+  return [h("h2", { class: "s-q small", style: "opacity:1" }, all.length === 1 ? "Eine Antwort ist noch offen. Wie viele Punkte gibt es dafür?" : all.length + " Antworten sind noch offen. Wie viele Punkte gibt es dafür?"),
+    h("ul", { class: "oc-list" }, all.slice(0, 3).map(x => { const where = numberWord(x.q) + " " + (x.qi + 1), max = qPoints(x.q);
+      return h("li", { class: "oc-row" }, h("h3", null, h("i", { class: "sc-dot", style: "background:" + x.t.color }), teamName(quiz, x.t) + ", " + where),
+        h("p", { class: "oc-ans" }, "„" + fmtAns(x.q, x.e) + "“, Lösung: " + solutionText(x.q)),
+        h("span", { class: "ad-marks" }, markSteps(x.q).map(v => h("button", { class: "ad-mark", "aria-label": ptsLabel(v) + " für " + teamName(quiz, x.t) + ", " + where,
+          onclick: () => { setMark(x.t.id, x.q, c, v); drawSlide(); } }, stepLabel(v, max))))); })),
+    all.length > 3 ? h("p", { class: "t-sub" }, "Danach " + (all.length === 4 ? "kommt noch eine weitere." : "kommen noch " + (all.length - 3) + " weitere.")) : null];
+}
 function markSteps(q) {
   const max = qPoints(q);
   let step = q.type === "music" ? q.part : q.type === "sort" ? q.per : q.type === "image" ? Math.min(...q.parts.map(p => p.points).filter(x => x > 0), max) : (max <= 3 ? 0.5 : 1);
@@ -2724,6 +2864,8 @@ function saveAnswersSoon(tid) {
     queueWrite("ans:" + qid + ":" + tid, () => dbRef.doc("quizzes/" + qid + "/answers/" + tid).set({ a: snap }));
   }, 700);
 }
+/* What was typed right before the host closed a question may still be on its way */
+const GRACE = 3000;
 function ingest(tid, a, round, persist) {
   if (!cur.quiz || !cur.quiz.teams.some(t => t.id === tid)) return;
   if (round !== liveRound()) return;
@@ -2731,7 +2873,7 @@ function ingest(tid, a, round, persist) {
   const mine = cur.answers[tid] = cur.answers[tid] || {};
   for (const [qid, e] of Object.entries(cleanAns(a))) {
     if (!qs.has(qid)) continue;
-    if (persist && cur.locked.has(qid)) continue;
+    if (persist && cur.locked.has(qid) && !(Date.now() - (cur.grace.get(qid) || 0) < GRACE)) continue;
     const old = mine[qid];
     if (old && old.at >= e.at) continue;
     mine[qid] = e; changed = true;
@@ -2750,14 +2892,17 @@ function watchPlay(qid) {
     if (cur.room !== room) return;
     peerList = peers;
     const s = JSON.stringify([...connectedTeams()]);
-    if (view.name === "quiz" && s !== connSig) { connSig = s; softRender(); }
+    if (s === connSig) return;
+    connSig = s; if (view.name === "quiz") softRender();
+    if (pres) refreshCrew();
+    pushRemote();
   });
   room.track({ r: "h" });
   cur.unsubs.push(dbRef.doc("live/" + qid).onSnapshot(d => {
     const data = d.exists ? clone(d.data()) : null, first = !cur.liveLoaded;
     if (data && (!cur.live || (Number(data.at) || 0) > (Number(cur.live.at) || 0))) {
       const lk = Array.isArray(data.locked) ? data.locked.map(String) : [];
-      if (!cur.live || cur.live.round !== data.round) cur.locked = new Set(lk); else lk.forEach(x => cur.locked.add(x));
+      cur.locked = new Set(lk);
       cur.live = data; cur.liveSent = stable(Object.assign({}, data, { at: 0 }));
     }
     cur.liveLoaded = true;
@@ -2777,30 +2922,42 @@ function reingest() {
   (cur.storedDocs || []).forEach(x => ingest(x.t, x.a, liveRound(), false));
   (cur.inboxDocs || []).forEach(x => ingest(x.t, x.a, String(x.round || ""), true));
 }
-function pubQ(q, k) {
+/* The picture as it is on the slide. The single photos of a finished mix would give the solution away. */
+const slideImages = q => (q.images.length > 1 && q.morph ? [q.morph] : q.images).filter(im => !/^data:/.test(im.url || "")).map(im => im.id);
+/* What the phones may see of a question. Solution, fact and points only once it was resolved on the screen. */
+function pubQ(q, k, c, shown) {
   const o = { id: q.id, n: k + 1, type: q.type, text: q.text.trim(), pts: qPoints(q) };
   if (q.type === "mc") o.opts = q.options.slice();
   if (q.type === "sort") { o.items = shuffled(q).map((x, p) => ({ l: SL[p], t: x.it.text })); o.per = q.per; }
-  if (q.type === "image") { o.parts = q.parts.length; if (!o.text) o.text = q.images.length > 1 ? "Welche zwei sind hier ineinander gemischt?" : "Wen oder was seht ihr hier?"; }
+  if (q.type === "image") { o.parts = q.parts.length; if (!o.text) o.text = q.images.length > 1 ? "Welche zwei sind hier ineinander gemischt?" : "Wen oder was seht ihr hier?"; o.imgs = slideImages(q); if (o.imgs.length > 1) o.blend = q.blend; }
   if (q.type === "music") { o.part = q.part; if (!o.text) o.text = "Welcher Song läuft hier?"; if (cur.quiz.songLinks && songUrl(q)) o.song = songUrl(q); }
   if (q.type === "translate") o.lang = q.lang.trim();
+  if (shown) {
+    o.sol = solutionText(q); if (q.fact.trim()) o.fact = q.fact.trim();
+    o.got = {}; cur.quiz.teams.forEach(t => { const v = (cur.quiz.marks[t.id] || {})[q.id]; if (typeof v === "number") o.got[t.id] = v; });
+    o.open = openChecks(c, q).map(x => x.t.id);
+  }
   return o;
 }
 function publishLive(s) {
   if (!dbRef || !amOwner || !cur.quiz || !cur.liveLoaded) return;
   const quiz = cur.quiz, base = cur.live || {};
+  if (!s && pres) s = pres.slides[pres.i];
   const d = { quiz: quiz.id, title: quiz.title || "Quiz", teams: quiz.teams.map(t => Object.assign({ id: t.id, name: teamName(quiz, t), color: t.color }, t.m ? { m: lotMembers(quiz, t).join(", ") } : null)),
-    round: base.round || uid(), phase: base.phase || "wait", cat: base.cat || null, qs: Array.isArray(base.qs) ? base.qs : [], locked: [...cur.locked], at: 0 };
+    round: base.round || uid(), phase: base.phase || "wait", cat: base.cat || null, qs: Array.isArray(base.qs) ? base.qs : [], locked: [...cur.locked], rank: Array.isArray(base.rank) ? base.rank : [], at: 0 };
   if (s) {
     d.phase = s.kind === "split" ? "end" : s.kind;
-    if (s.kind === "title" || s.kind === "lot") { d.cat = null; d.qs = []; }
+    if (s.kind === "title" || s.kind === "lot") { d.cat = null; d.qs = []; d.rank = []; }
     else if (s.c) {
       const c = s.c, qs = isGame(c) ? [] : c.questions.filter(hasContent);
       const upto = s.kind === "cat" ? 0 : s.kind === "q" || (s.kind === "a" && quiz.revealMode !== "category") ? s.qi + 1 : qs.length;
       d.cat = { id: c.id, name: c.name || "Ohne Namen", color: c.color };
       if (isGame(c)) d.cat.game = true;
-      d.qs = qs.slice(0, upto).map(pubQ);
+      const each = quiz.revealMode !== "category", shown = s.kind === "a" ? s.qi + 1 : s.kind === "q" ? (each ? s.qi : 0) : ["score", "standing"].includes(s.kind) ? qs.length : 0;
+      d.qs = qs.slice(0, upto).map((q, k) => pubQ(q, k, c, k < shown));
     }
+    const rows = s.kind === "standing" ? ranking(quiz, s.upto) : ["end", "split"].includes(s.kind) && s.scoring ? finalRanking(quiz, s.cats) : null;
+    if (rows) d.rank = rows.map(x => ({ t: x.t.id, place: x.place, pts: x.pts }));
   }
   const key = stable(d);
   if (key === cur.liveSent) return;
@@ -2811,11 +2968,20 @@ function publishLive(s) {
 /* Adds or removes the song links in questions that are already on the phones */
 function republish() {
   const qs = allQs();
-  if (cur.live && Array.isArray(cur.live.qs)) cur.live = Object.assign({}, cur.live, { qs: cur.live.qs.map((o, k) => qs.has(o.id) ? pubQ(qs.get(o.id).q, k) : o) });
+  if (cur.live && Array.isArray(cur.live.qs)) cur.live = Object.assign({}, cur.live, { qs: cur.live.qs.map((o, k) => qs.has(o.id) ? pubQ(qs.get(o.id).q, k, qs.get(o.id).c, o.sol != null) : o) });
   publishLive(null);
+}
+/* A closed question can be opened again until its points are given */
+const canReopen = q => { const quiz = cur.quiz; return !quiz.teams.some(t => [quiz.auto, quiz.marks].some(m => typeof (m[t.id] || {})[q.id] === "number")); };
+function closeQuestion(on) {
+  const s = pres && pres.slides[pres.i];
+  if (!s || s.kind !== "q" || cur.locked.has(s.q.id) === on || (!on && !canReopen(s.q))) return;
+  if (on) { cur.locked.add(s.q.id); cur.grace.set(s.q.id, Date.now()); } else { cur.locked.delete(s.q.id); cur.grace.delete(s.q.id); }
+  publishLive(null); refreshDrawer(); pushRemote();
 }
 function lockFor(s) {
   if (!s.c) return;
+  if (["a", "reveal", "score"].includes(s.kind)) cur.grace.clear();
   const qs = s.c.questions.filter(hasContent);
   if (s.kind === "a" && cur.quiz.revealMode !== "category") cur.locked.add(s.q.id);
   else if (s.kind === "a" || s.kind === "reveal" || s.kind === "score") qs.forEach(q => cur.locked.add(q.id));
@@ -2828,7 +2994,8 @@ function bookMark(tid, q, c, v) {
 }
 function setMark(tid, q, c, v) {
   const seen = cur.quiz.auto[tid] = cur.quiz.auto[tid] || {}; if (seen[q.id] == null) seen[q.id] = 0;
-  bookMark(tid, q, c, v); saveQuizSoon(0); refreshDrawer(); refreshBar();
+  const done = cur.quiz.done[tid] = cur.quiz.done[tid] || {}; if (v == null) delete done[q.id]; else done[q.id] = 1;
+  bookMark(tid, q, c, v); saveQuizSoon(0); refreshDrawer(); refreshBar(); publishLive(null);
 }
 const VERDICT = { yes: "✓ richtig", part: "teilweise richtig", no: "✗ falsch", check: "? bitte prüfen" };
 const verdictOf = (q, e) => !cur.quiz.autoCheck || ansEmpty(e) ? "" : checkAnswer(q, e).state;
@@ -2839,7 +3006,7 @@ function resetPlay() {
   if (dbRef && amOwner) {
     cur.quiz.teams.forEach(t => queueWrite("ans:" + qid + ":" + t.id, () => dbRef.doc("quizzes/" + qid + "/answers/" + t.id).delete()));
     (cur.inboxIds || []).forEach(id => dbRef.doc("inbox/" + qid + "/teams/" + id).delete().catch(() => {}));
-    cur.live = Object.assign({}, cur.live || {}, { round: uid(), locked: [] });
+    cur.live = Object.assign({}, cur.live || {}, { round: uid(), locked: [], phase: "wait", cat: null, qs: [], rank: [] });
     publishLive(null);
   }
 }
@@ -2850,7 +3017,12 @@ function drawerBtn(s) {
   if (!quiz.teams.length || (s.kind !== "q" && s.kind !== "a")) return null;
   const n = quiz.teams.filter(t => !ansEmpty((cur.answers[t.id] || {})[s.q.id])).length;
   return h("button", { class: "ans-btn", "aria-expanded": pres.showAns ? "true" : "false", onclick: e => { e.stopPropagation(); pres.showAns = !pres.showAns; refreshDrawer(); } },
-    "Antworten " + n + "/" + quiz.teams.length);
+    "Antworten " + n + "/" + quiz.teams.length + (s.kind === "a" && openChecks(s.c, s.q).length ? ", bitte prüfen" : ""));
+}
+function closeBtn(s) {
+  if (s.kind !== "q" || !cur.quiz.teams.length) return null;
+  const closed = cur.locked.has(s.q.id);
+  return h("button", { class: "close-btn", disabled: closed && !canReopen(s.q) ? "" : null, onclick: e => { e.stopPropagation(); closeQuestion(!closed); } }, closed ? "Wieder öffnen" : "Frage schließen");
 }
 function drawerEl(s) {
   const quiz = cur.quiz;
@@ -2865,7 +3037,7 @@ function drawerEl(s) {
     return h("li", { class: "ad-row" }, head,
       h("span", { class: "ad-ans" + (txt ? "" : " muted-ink") }, txt || "keine Antwort", vd ? h("b", { class: "ad-v v-" + vd }, " " + VERDICT[vd]) : null),
       h("span", { class: "ad-marks", role: "group", "aria-label": "Punkte für " + teamName(quiz, t) }, markSteps(q).map(v =>
-        h("button", { class: "ad-mark", "aria-pressed": mk === v ? "true" : "false", onclick: ev => { ev.stopPropagation(); setMark(t.id, q, s.c, mk === v ? null : v); } }, stepLabel(v, max)))));
+        h("button", { class: "ad-mark", "aria-pressed": mk === v ? "true" : "false", onclick: ev => { ev.stopPropagation(); setMark(t.id, q, s.c, mk === v && !isOpenCheck(t.id, q, s.c) ? null : v); } }, stepLabel(v, max)))));
   });
   const head = isA ? (quiz.autoCheck ? "Automatisch geprüft. Tippe andere Punkte an, wenn du es anders siehst." : "Antworten der Teams. Tippe die Punkte an, sie landen direkt im Spielstand.") : "Wer hat schon geantwortet? Die Antworten selbst siehst du bei der Lösung.";
   return h("div", { class: "ans-drawer no-nav" }, h("p", { class: "ad-head" }, head), h("ul", { class: "ad-list" }, rows));
@@ -2877,6 +3049,9 @@ function refreshDrawer() {
   if (old && nd) old.replaceWith(nd); else if (old) old.remove(); else if (nd) st.insertBefore(nd, st.querySelector(".s-ctrl"));
   const ob = st.querySelector(".ans-btn"), nb = drawerBtn(s);
   if (ob && nb) ob.replaceWith(nb);
+  const oc = st.querySelector(".close-btn"), nc = closeBtn(s);
+  if (oc && nc) oc.replaceWith(nc);
+  refreshCrew();
   requestAnimationFrame(() => fitSlide(st.querySelector(".slide")));
 }
 
@@ -2894,7 +3069,7 @@ function playSection(q) {
     q.teams.length ? h("div", { class: "play-box" },
       h("div", { class: "qr-wrap" }, qrSvg(url, 168) || h("span", { class: "note" }, "QR-Code nicht verfügbar")),
       h("div", { class: "gap-s" },
-        h("p", null, "Die Teams scannen den Code, tippen auf „Ich spiele mit“, wählen ihr Team und geben ihre Antworten ein. Bis zur Auflösung können sie sie noch ändern."),
+        h("p", null, "Die Teams scannen den Code, tippen auf „Ich spiele mit“, wählen ihr Team und geben ihre Antworten ein. Ändern können sie sie, bis du die Frage schließt oder die Lösung zeigst. Danach sehen sie Lösung, Punkte und Zwischenstand."),
         h("p", null, "In der Präsentation öffnest du unten „Antworten“. Bei der Lösung siehst du dort, was jedes Team geschrieben hat, und kannst die Punkte ändern."),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: q.autoCheck, onchange: e => { q.autoCheck = e.target.checked; saveQuizSoon(0); } }),
           h("span", null, "Antworten automatisch prüfen und Punkte eintragen")),
@@ -2948,10 +3123,10 @@ const controlName = el => el.getAttribute("aria-label") || el.textContent.trim()
 function controlGroups() {
   const groups = new Map();
   slideControls().forEach((el, k) => {
-    const box = el.closest(".sc-row, .br-match, .lg-match, .dr-ctrl") || el.parentElement;
+    const box = el.closest(".sc-row, .oc-row, .br-match, .lg-match, .dr-ctrl") || el.parentElement;
     if (!groups.has(box)) {
       const head = box.querySelector(".sc-name, h3"), text = sel => [...box.querySelectorAll(sel)].map(x => x.textContent.trim()).filter(Boolean).join(", ");
-      groups.set(box, { title: head ? [...head.childNodes].map(x => x.textContent.trim()).filter(Boolean).join(", ") : "", note: text(box.matches(".dr-ctrl") ? ":scope > span" : ".sc-sum, .sc-rank, .sc-total"), items: [] });
+      groups.set(box, { title: head ? [...head.childNodes].map(x => x.textContent.trim()).filter(Boolean).join(", ") : "", note: text(box.matches(".dr-ctrl") ? ":scope > span" : ".oc-ans, .sc-sum, .sc-rank, .sc-total"), items: [] });
     }
     const input = el.tagName === "INPUT", name = controlName(el);
     groups.get(box).items.push({ k, name, input, text: input ? "" : [...el.childNodes].map(x => x.textContent.trim()).filter(Boolean).join(", "), value: input ? el.value : "", ph: input ? el.placeholder : "",
@@ -2986,13 +3161,15 @@ function remoteState() {
     if (q.type === "mc") add("Antworten", q.options.map((o, k) => o.trim() ? LETTERS[k] + ": " + o : "").filter(Boolean).join("\n"));
     if (q.type === "translate") { add("Zum Vorlesen" + (q.lang.trim() ? " (" + q.lang.trim() + ")" : ""), q.foreign); add("Deutsches Original", q.original); }
     d.song = songUrl(q); add("Lösung", solutionText(q), true); add("Punkte", ptsLabel(max) + (q.rule ? ", " + q.rule : "")); add("Fun Fact", q.fact);
-    d.q = q.id; d.locked = cur.locked.has(q.id);
+    d.q = q.id; d.locked = cur.locked.has(q.id); d.canClose = !isA && quiz.teams.length > 0; d.canOpen = canReopen(q);
+    const conn = connectedTeams(), open = isA ? openChecks(s.c, q).map(x => x.t.id) : [];
     d.teams = quiz.teams.map(t => { const e = (cur.answers[t.id] || {})[q.id], mk = (marks[t.id] || {})[q.id];
-      return { id: t.id, name: teamName(quiz, t), color: t.color, ans: fmtAns(q, e), vd: verdictOf(q, e), mark: typeof mk === "number" ? mk : null, steps: isA ? markSteps(q).map(v => [v, stepLabel(v, max)]) : [] }; });
+      return { id: t.id, name: teamName(quiz, t), color: t.color, ans: fmtAns(q, e), on: conn.has(t.id), open: open.includes(t.id), vd: verdictOf(q, e), mark: typeof mk === "number" ? mk : null, steps: isA ? markSteps(q).map(v => [v, stepLabel(v, max)]) : [] }; });
   } else if (s.kind === "game") { add("Regeln", s.c.rules); add("Material", s.c.material); add("Dauer", s.c.minutes ? "ca. " + fmt(s.c.minutes) + " Minuten" : ""); }
   else if (s.kind === "cat") add("Vorbereitet von", s.c.author);
   else if (s.kind === "tieq" || s.kind === "tiea") { add("Frage", s.q.text); add("Lösung", fmt(s.q.answer) + (s.q.unit.trim() ? " " + s.q.unit.trim() : ""), true); add("Fun Fact", s.q.fact); }
   else if (quiz.teams.length && ["standing", "end", "split"].includes(s.kind)) d.table = (s.kind === "standing" ? ranking(quiz, s.upto) : finalRanking(quiz, s.cats)).map(r => ({ place: r.place, name: teamName(quiz, r.t), color: r.t.color, pts: ptsLabel(r.pts) }));
+  if (s.kind !== "q") d.crew = crewList(s).map(x => ({ name: teamName(quiz, x.t), color: x.t.color, on: x.on }));
   return d;
 }
 function onRemoteCommand(m) {
@@ -3001,6 +3178,7 @@ function onRemoteCommand(m) {
     /* the slide number guards against taps that belong to an earlier slide */
     if (m.c === "go") go(m.d < 0 ? -1 : 1);
     else if (m.c === "stop") stopPresent();
+    else if (m.c === "close") { if (pres.slides[pres.i].kind === "q" && pres.slides[pres.i].q.id === m.q) closeQuestion(m.v === true); }
     else if (m.c === "mark") {
       const s = pres.slides[pres.i];
       if (s.kind === "a" && s.q.id === m.q && cur.quiz.teams.some(t => t.id === m.t) && (m.v === null || markSteps(s.q).includes(m.v))) setMark(m.t, s.q, s.c, m.v);
@@ -3074,11 +3252,16 @@ function renderRemote() {
   main.append(h("div", { class: "rm-slide", style: "--c:" + d.color + ";--ci:" + inkOn(d.color) }, h("span", null, (d.cat && !d.title.includes(d.cat) ? d.cat + ", " : "") + "Folie " + (d.i + 1) + " von " + d.n), h("strong", null, d.title)));
   if (d.rows.length) main.append(h("section", { class: "card stack" }, d.rows.map(x => h("div", { class: "rm-row" + (x.sol ? " is-sol" : "") }, h("span", null, x.label), h("p", null, x.text)))));
   if (d.song) main.append(h("a", { class: "btn", href: d.song, target: "_blank", rel: "noopener noreferrer" }, icon("play"), "Song in Spotify öffnen"));
+  if ((d.crew || []).length) main.append(h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Dabei: " + d.crew.filter(x => x.on).length + " von " + d.crew.length),
+    d.crew.map(x => h("p", { class: x.on ? null : "muted-ink" }, h("i", { class: "sc-dot", style: "background:" + x.color }), " " + x.name + (x.on ? " ✓" : ", noch kein Handy verbunden")))));
+  if (d.canClose) main.append(h("section", { class: "card stack" }, h("p", { role: "status" }, h("strong", null, d.teams.filter(t => t.ans).length + " von " + d.teams.length + " haben geantwortet")),
+    h("p", { class: "note" }, d.locked ? "Die Frage ist geschlossen. Niemand kann seine Antwort mehr ändern." : "Die Antworten lassen sich noch ändern, bis du die Frage schließt oder die Lösung zeigst."),
+    h("button", { class: d.locked ? "btn" : "btn btn-primary btn-big", disabled: d.locked && !d.canOpen ? "" : null, onclick: () => tell({ c: "close", q: d.q, v: !d.locked }) }, d.locked ? "Wieder öffnen" : "Frage schließen")));
   if (d.teams.length) main.append(h("section", { class: "card" }, h("h2", { class: "h2" }, "Antworten der Teams"), d.teams.map(t => h("div", { class: "rm-team" },
     h("h3", null, h("i", { class: "sc-dot", style: "background:" + t.color }), t.name, t.vd ? h("b", { class: "ad-v v-" + t.vd }, VERDICT[t.vd]) : null),
-    h("p", { class: t.ans ? "ad-ans" : "muted-ink" }, t.ans || "noch keine Antwort"),
+    h("p", { class: t.ans ? "ad-ans" : "muted-ink" }, t.ans || (t.on ? "noch keine Antwort" : "keine Antwort, kein Handy verbunden")),
     t.steps.length ? h("div", { class: "rm-btns", role: "group", "aria-label": "Punkte für " + t.name }, t.steps.map(([v, l]) =>
-      h("button", { class: "ad-mark", "aria-pressed": t.mark === v ? "true" : "false", onclick: () => tell({ c: "mark", t: t.id, q: d.q, v: t.mark === v ? null : v }) }, l))) : null))));
+      h("button", { class: "ad-mark", "aria-pressed": t.mark === v ? "true" : "false", onclick: () => tell({ c: "mark", t: t.id, q: d.q, v: t.mark === v && !t.open ? null : v }) }, l))) : null))));
   if (d.groups.length) main.append(h("section", { class: "card" }, d.groups.map(g => h("div", { class: "rm-team" }, g.title ? h("h3", null, g.title) : null,
     h("div", { class: "rm-btns" }, g.items.map(x => x.input
       ? h("label", { class: "field" }, x.side ? h("span", null, x.side) : null, h("input", { class: "input", inputmode: "decimal", autocomplete: "off", value: x.value, placeholder: x.ph, "aria-label": x.name, disabled: x.off ? "" : null, onchange: e => tell({ c: "tap", k: x.k, name: x.name, v: e.target.value }) }))
@@ -3115,13 +3298,15 @@ function startJoin(qid) {
   pl.timer = setTimeout(() => { if (!me.loaded) { me.slow = true; softRender(); } }, 10000);
   pl.watch = cloud.watchLive(qid, d => {
     if (pl !== me) return;
+    /* the host just closed a question while the latest input was still waiting to be sent */
+    const was = new Set((me.live && me.live.locked) || []), late = !!d && !!me.live && d.round === me.round && (d.locked || []).some(k => !was.has(k) && me.a[k] && me.a[k].at > (me.saved[k] || 0));
     pl.live = d; pl.loaded = true; pl.slow = false; clearTimeout(pl.timer);
     if (d) {
       const r = String(d.round || "");
       if (r !== pl.round) { pl.round = r; pl.a = {}; pl.saved = {}; plSave(); }
       if (pl.team && !(d.teams || []).some(t => t.id === pl.team)) { pl.team = null; plSave(); }
     }
-    showMe(); updateCards(); sendSoon();
+    showMe(); updateCards(); if (late) sendSoon(0, true); else sendSoon();
   });
   pl.room = cloud.joinRoom(qid, peers => {
     const host = peers.some(p => p.r === "h");
@@ -3134,13 +3319,13 @@ function showMe() { if (pl.room) pl.room.track(pl.role === "p" && pl.team ? { r:
 const openAnswers = () => { const lk = new Set((pl.live && pl.live.locked) || []); return Object.entries(pl.a).filter(([k, e]) => e.at > (pl.saved[k] || 0) && !lk.has(k)); };
 function setStatus(k, text) { const el = document.querySelector('[data-st="' + k + '"]'); if (el && !((pl.live && pl.live.locked) || []).includes(k)) el.textContent = text; }
 /* Hands in the answers and keeps trying until they have arrived */
-function sendSoon(ms = 900) {
-  if (!pl || !pl.team || !pl.live || !openAnswers().length) return;
+function sendSoon(ms = 900, late) {
+  if (!pl || !pl.team || !pl.live || (!late && !openAnswers().length)) return;
   clearTimeout(pl.sendTimer);
   const me = pl;
   pl.sendTimer = setTimeout(async () => {
     if (pl !== me || !me.team || !me.live) return;
-    if (me.sending) { sendSoon(500); return; }
+    if (me.sending) { sendSoon(200, late); return; }
     const team = me.team, round = me.round, a = clone(me.a);
     me.sending = true; let ok = null;
     try { ok = await cloud.submit(me.qid, devId, team, round, a); } catch (e) { ok = null; }
@@ -3202,12 +3387,17 @@ function renderPlayer() {
     h("button", { class: "btn btn-ghost", onclick: () => { pl.team = null; plSave(); showMe(); render(); } }, "Wechseln")));
   const main = h("main", { class: "wrap stack" });
   if (!pl.host) main.append(h("p", { class: "banner" }, "Der Spielleiter ist gerade nicht verbunden. Du kannst trotzdem weiter antworten."));
-  if (live.phase === "end") main.append(h("h1", { class: "h1" }, "Das Quiz ist zu Ende"), h("p", { class: "muted" }, "Danke fürs Mitspielen!"));
+  const rank = Array.isArray(live.rank) ? live.rank : [], mine = rank.find(r => r.t === pl.team), over = live.phase === "end";
+  const rankBox = !rank.length ? null : h("section", { class: "card stack" }, h("h2", { class: "h2" }, over ? "Endstand" : "Zwischenstand"),
+    h("ol", { class: "pl-rank" }, rank.map(r => { const t = teams.find(x => x.id === r.t); return t ? h("li", { class: r.t === pl.team ? "me" : null }, h("span", null, r.place + "."), h("i", { class: "sc-dot", style: "background:" + t.color }), h("span", null, String(t.name || "Team")), h("b", null, ptsLabel(r.pts))) : null; })));
+  if (rankBox && live.phase === "standing") main.append(rankBox);
+  if (over) main.append(h("h1", { class: "h1" }, "Das Quiz ist zu Ende"), h("p", { class: "muted" }, (mine ? "Platz " + mine.place + ", " + ptsLabel(mine.pts) + ". " : "") + "Danke fürs Mitspielen!"), rankBox || "");
   else if (!cat) main.append(h("h1", { class: "h1" }, "Gleich geht es los"), h("p", { class: "muted" }, "Sobald die erste Frage kommt, kannst du hier eure Antwort eintippen."));
   else {
     main.append(h("div", { class: "pl-cat", style: "--c:" + cat.color + ";--ci:" + inkOn(cat.color) }, h("span", null, cat.game ? "Spiel" : "Kategorie"), h("strong", null, String(cat.name || ""))));
     if (!qs.length) main.append(h("p", { class: "muted" }, cat.game ? "Jetzt wird gespielt. Hier gibt es gerade nichts einzutippen." : "Die erste Frage kommt gleich."));
     main.append(h("div", { class: "stack pl-cards", "data-cat": cat.id }, qs.slice().reverse().map(q => plCard(q, locked.has(q.id)))));
+    if (rankBox && live.phase !== "standing") main.append(rankBox);
   }
   main.append(h("div", { class: "row", style: "margin-top:30px" }, h("button", { class: "btn btn-ghost", onclick: () => { pl.role = null; plSave(); showMe(); view = { name: "join" }; render(); } }, "Rolle wechseln")));
   app.replaceChildren(top, main);
@@ -3220,7 +3410,7 @@ function updateCards() {
   if ([...has.keys()].some(id => !qs.some(q => q.id === id))) { render(); return; }
   qs.forEach(q => {
     const el = has.get(q.id), lk = locked.has(q.id);
-    if (!el) box.prepend(plCard(q, lk)); else if (el.classList.contains("is-locked") !== lk) el.replaceWith(plCard(q, lk));
+    if (!el) box.prepend(plCard(q, lk)); else if (el.classList.contains("is-locked") !== lk || (lk && el.dataset.sig !== JSON.stringify(q))) el.replaceWith(plCard(q, lk));
   });
 }
 function plCard(q, isLocked) {
@@ -3249,12 +3439,20 @@ function plCard(q, isLocked) {
   /* only links to Spotify, whatever the live document says */
   const song = q.type === "music" && /^https:\/\/(open\.spotify\.com\/track|spotify\.link)\/[A-Za-z0-9]+$/.test(q.song || "") ? q.song : "";
   let status = "";
-  if (isLocked) status = "Gesperrt, jetzt wird aufgelöst.";
+  const solved = isLocked && typeof q.sol === "string", got = solved ? (q.got || {})[pl.team] : null;
+  if (solved) status = "";
+  else if (isLocked) status = "Geschlossen. Die Lösung kommt gleich.";
   else if (e) status = (pl.saved[q.id] || 0) >= e.at ? ARRIVED : "Wird übertragen …";
-  return h("section", { class: "card stack pl-card" + (isLocked ? " is-locked" : ""), "data-card": q.id },
+  const pics = (Array.isArray(q.imgs) ? q.imgs : []).filter(id => typeof id === "string" && /^[\w.-]{1,80}$/.test(id)).slice(0, 2);
+  const pic = pics.length ? h("div", { class: "pl-pic" }, pics.map((id, k) => h("img", { src: cloud.images.url(id), alt: k ? "" : "Bild zur Frage", style: k ? "opacity:" + (Number(q.blend) || 50) / 100 : null }))) : null;
+  const sol = !solved ? null : h("div", { class: "pl-sol" }, h("span", null, "Lösung"), h("strong", null, q.sol || "–"),
+    (q.open || []).includes(pl.team) ? h("p", { class: "pl-got" }, "Der Spielleiter prüft eure Antwort noch.") : typeof got === "number" ? h("p", { class: "pl-got" }, "Eure Punkte: " + fmt(got) + " von " + fmt(q.pts)) : null,
+    q.fact ? h("p", null, String(q.fact)) : null);
+  return h("section", { class: "card stack pl-card" + (isLocked ? " is-locked" : "") + (solved ? " has-sol" : ""), "data-card": q.id, "data-sig": JSON.stringify(q) },
     h("div", { class: "row", style: "justify-content:space-between" }, h("strong", null, lbl + q.n), h("span", { class: "note" }, ptsLabel(q.pts))),
     q.text ? h("p", { class: "pl-q" }, String(q.text)) : null,
     q.lang ? h("p", { class: "note" }, "Sprache: " + String(q.lang)) : null,
+    pic, sol,
     song ? h("a", { class: "btn btn-primary btn-big", href: song, target: "_blank", rel: "noopener noreferrer" }, icon("play"), "Song abspielen") : null,
     song && !isLocked ? h("p", { class: "note" }, "Öffnet Spotify. Dort stehen Interpret und Titel, also ohne hinzusehen starten und gleich hierher zurückkommen.") : null,
     ...inputs,
@@ -3282,13 +3480,13 @@ function drawSlide() {
     canFs ? h("button", { "aria-label": "Vollbild", onclick: e => { e.stopPropagation(); toggleFs(); } }, icon("full")) : null,
     h("button", { onclick: e => { e.stopPropagation(); stopPresent(); } }, icon("close"), "Beenden"));
   lockFor(s); autoMark(s); publishLive(s);
-  const ab = drawerBtn(s); if (ab) ctrl.insertBefore(ab, ctrl.querySelector(".count"));
+  [drawerBtn(s), closeBtn(s)].forEach(b => { if (b) ctrl.insertBefore(b, ctrl.querySelector(".count")); });
   const sl = slideEl(s, pres.slides);
   if (s.kind !== "score") sl.addEventListener("click", e => {
     if (e.target.closest(".no-nav")) return;
     const r = st.getBoundingClientRect(); go(e.clientX - r.left < r.width / 3 ? -1 : 1);
   });
-  st.replaceChildren(sl, ...[barEl(), drawerEl(s)].filter(Boolean), ctrl);
+  st.replaceChildren(sl, ...[crewEl(s), barEl(), drawerEl(s)].filter(Boolean), ctrl);
   fitSlide(sl);
   requestAnimationFrame(() => fitSlide(sl));
   pushRemote();

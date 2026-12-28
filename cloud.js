@@ -146,6 +146,13 @@ const images = {
     if (error) throw storageError(error);
     return { id: name };
   },
+  /* a second file with the same content; returns its id */
+  copy: async id => {
+    const ext = /\.[a-z0-9]+$/i.exec(id), name = uuid() + (ext ? ext[0] : "");
+    const { error } = await sb.storage.from(BUCKET).copy(id, name);
+    if (error) throw storageError(error);
+    return name;
+  },
   delete: async id => { const { error } = await sb.storage.from(BUCKET).remove([id]); if (error) throw storageError(error); }
 };
 function uuid() {
@@ -216,7 +223,7 @@ function remoteLine(secret, role, onMessage, onLink) {
     leave: () => { sb.removeChannel(ch); }
   };
 }
-/* What the phones may see: only questions that were already shown, without solutions */
+/* What the phones may see: questions that were already shown, solutions only after the host has resolved them */
 function watchLive(quizId, cb) {
   let last, off = false, busy = false, again = false;
   const load = async () => {
