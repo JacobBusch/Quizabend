@@ -1,6 +1,6 @@
 # Quizabend
 
-Quiz-App für Familien- und Freundesabende. Der Spielleiter legt Kategorien und Fragen an, zeigt sie im Vollbild und vergibt Punkte. Mitspieler scannen einen QR-Code und tippen ihre Antworten auf dem Handy ein, ohne Konto. Die Antworten werden automatisch geprüft, der Spielleiter kann jede Wertung ändern. Über einen eigenen QR-Code wird sein Handy zur Fernbedienung für die Präsentation.
+Quiz-App für Familien- und Freundesabende. Der Spielleiter legt Kategorien und Fragen an, zeigt sie im Vollbild und vergibt Punkte. Mitspieler scannen einen QR-Code, geben ihren Namen ein und tippen ihre Antworten auf dem Handy, ohne Konto. Die Antworten werden automatisch geprüft, der Spielleiter kann jede Wertung ändern. Über einen eigenen QR-Code wird sein Handy zur Fernbedienung für die Präsentation.
 
 Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quizze, Antworten und Bilder liegen in einem Supabase-Projekt, nicht in diesem Repository.
 
@@ -22,7 +22,7 @@ Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quiz
 
 ## Wer darf was
 
-Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, und Antworten abgeben (`submit_answers`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
+Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, sich mit einem Namen anmelden, solange der Spielleiter das erlaubt (`join_quiz`), und Antworten abgeben (`submit_answers`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
 
 ## Gut zu wissen
 

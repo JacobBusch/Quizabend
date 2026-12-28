@@ -3,8 +3,9 @@
 --
 -- Zugriff:
 --   Spielleiter (Tabelle hosts)  darf alles lesen und schreiben.
---   Mitspieler (nicht angemeldet) dürfen nur zwei Funktionen aufrufen:
+--   Mitspieler (nicht angemeldet) dürfen nur drei Funktionen aufrufen:
 --     get_live(quiz)        liefert die schon gezeigten Fragen, Lösungen erst nach der Auflösung
+--     join_quiz(...)        meldet ein Handy mit eigenem Namen an, solange die Anmeldung offen ist
 --     submit_answers(...)   gibt die Antworten eines Teams ab
 
 create table if not exists public.hosts (
@@ -81,6 +82,39 @@ language sql stable security definer set search_path = '' as $$
   select l.data from public.live l where l.id = p_quiz;
 $$;
 
+-- Legt eine Anmeldung in die inbox. Das Team selbst trägt die App des Spielleiters ein.
+-- Ein Gerät hat höchstens eine Anmeldung, ein neuer Name ersetzt den alten.
+create or replace function public.join_quiz(p_quiz text, p_device text, p_name text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  l jsonb;
+  nm text := btrim(regexp_replace(coalesce(p_name, ''), '[[:space:][:cntrl:]]+', ' ', 'g'));
+  tid text;
+  key text := 'name~' || p_device;
+begin
+  if p_device is null or p_device !~ '^[A-Za-z0-9_-]{1,40}$' or nm = '' or length(nm) > 24 then
+    raise exception 'ungültiger Name' using errcode = '22023';
+  end if;
+  tid := 'j' || substr(md5(p_quiz || '~' || p_device), 1, 16);
+  -- nacheinander, damit zwei Handys nicht gleichzeitig denselben Namen bekommen
+  perform pg_advisory_xact_lock(hashtext('join_quiz~' || p_quiz));
+  select data into l from public.live where id = p_quiz;
+  if l is null or (l ->> 'join') is distinct from 'true' then return jsonb_build_object('error', 'closed'); end if;
+  if exists (select 1 from jsonb_array_elements(l -> 'teams') t where t ->> 'id' <> tid and lower(btrim(t ->> 'name')) = lower(nm))
+     or exists (select 1 from public.inbox i where i.quiz_id = p_quiz and i.id like 'name~%' and i.id <> key and lower(i.data ->> 'n') = lower(nm)
+       and not exists (select 1 from jsonb_array_elements(l -> 'teams') t where t ->> 'id' = i.data ->> 'id')) then
+    return jsonb_build_object('error', 'taken');
+  end if;
+  if not exists (select 1 from public.inbox where quiz_id = p_quiz and id = key)
+     and (jsonb_array_length(l -> 'teams') >= 40 or (select count(*) from public.inbox where quiz_id = p_quiz and id like 'name~%') >= 40) then
+    return jsonb_build_object('error', 'full');
+  end if;
+  insert into public.inbox (quiz_id, id, data)
+  values (p_quiz, key, jsonb_build_object('id', tid, 'n', nm, 'at', floor(extract(epoch from clock_timestamp()) * 1000)))
+  on conflict (quiz_id, id) do update set data = excluded.data;
+  return jsonb_build_object('id', tid);
+end $$;
+
 -- Liefert true, wenn die Antworten gespeichert sind, false, wenn Runde oder Team nicht mehr passen.
 create or replace function public.submit_answers(p_quiz text, p_device text, p_team text, p_round text, p_answers jsonb)
 returns boolean
@@ -131,9 +165,9 @@ alter table public.hosts enable row level security;
 revoke all on public.hosts from anon, authenticated;
 
 revoke execute on function public.bump_version(), public.is_host(), public.claim_host(), public.get_live(text),
-  public.submit_answers(text, text, text, text, jsonb) from public, anon, authenticated;
+  public.join_quiz(text, text, text), public.submit_answers(text, text, text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.is_host(), public.claim_host() to authenticated;
-grant execute on function public.get_live(text), public.submit_answers(text, text, text, text, jsonb) to anon, authenticated;
+grant execute on function public.get_live(text), public.join_quiz(text, text, text), public.submit_answers(text, text, text, text, jsonb) to anon, authenticated;
 
 -- Bilder: lesbar für alle, die die zufällige Adresse kennen; ändern darf nur der Spielleiter.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

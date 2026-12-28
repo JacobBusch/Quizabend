@@ -244,5 +244,8 @@ function watchLive(quizId, cb) {
 const submit = (quizId, device, team, round, answers) =>
   run(sb.rpc("submit_answers", { p_quiz: quizId, p_device: device, p_team: team, p_round: round, p_answers: answers }));
 
-window.QuizCloud = { db, images, account, joinRoom, watchLive, submit, remoteLine };
+/* { id } of the new team, or { error: "taken" | "full" | "closed" } */
+const join = (quizId, device, name) => run(sb.rpc("join_quiz", { p_quiz: quizId, p_device: device, p_name: name }));
+
+window.QuizCloud = { db, images, account, joinRoom, watchLive, submit, join, remoteLine };
 })();
