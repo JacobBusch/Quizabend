@@ -26,12 +26,13 @@ async function run(query) {
 }
 
 /* ---------- Database ---------- */
-/* "quizzes", "quizzes/<q>/categories", "quizzes/<q>/answers", "inbox/<q>/teams", "live" */
+/* "quizzes", "quizzes/<q>/categories", "quizzes/<q>/answers", "inbox/<q>/teams", "live", "ideas" */
 function locate(path) {
   const p = path.split("/");
   if (p[0] === "quizzes" && p.length <= 2) return { table: "quizzes", id: p[1] };
   if (p[0] === "quizzes" && (p[2] === "categories" || p[2] === "answers")) return { table: p[2], quiz: p[1], id: p[3] };
   if (p[0] === "inbox" && p[2] === "teams") return { table: "inbox", quiz: p[1], id: p[3] };
+  if (p[0] === "ideas" && p.length <= 2) return { table: "ideas", id: p[1] };
   if (p[0] === "live") return { table: "live", id: p[1] };
   throw fail("invalid_argument");
 }
@@ -97,7 +98,7 @@ let changes = null;
 function listen() {
   if (changes) return;
   changes = sb.channel("aenderungen");
-  ["quizzes", "categories", "answers", "live", "inbox"].forEach(table =>
+  ["quizzes", "categories", "answers", "live", "inbox", "ideas"].forEach(table =>
     changes.on("postgres_changes", { event: "*", schema: "public", table }, () => watchers.forEach(w => { if (w.loc.table === table) w.soon(); })));
   changes.subscribe(status => { if (status === "SUBSCRIBED") watchers.forEach(w => w.soon()); });
 }

@@ -114,6 +114,14 @@ p{margin:0}
 .row-actions{display:flex;flex-direction:column}
 .row-actions .icon-btn{width:34px;height:30px;min-height:30px}
 
+/* Ideas */
+.idea{display:flex;align-items:flex-start;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px}
+.idea .check{min-width:44px;justify-content:center}
+.idea-main{flex:1;min-width:0;min-height:44px;background:none;border:0;padding:9px 8px 9px 4px;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.idea-main b,.idea-main span{display:block}
+.idea-main span{color:var(--muted);font-size:.92rem;white-space:pre-line}
+.idea.is-done b{font-weight:400;text-decoration:line-through;color:var(--muted)}
+
 /* Category editor */
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .swatch{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
@@ -494,7 +502,7 @@ p{margin:0}
 <script src="lib/qrcode.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
-<script src="cloud.js?v=4"></script>
+<script src="cloud.js?v=5"></script>
 <script>
 (() => {
 "use strict";
@@ -949,6 +957,9 @@ function dbStore(db) {
     watchCats: (qid, cb, err) => db.collection("quizzes/" + qid + "/categories").onSnapshot(s => cb(mapDocs(s), s.metadata), err),
     setQuiz: q => { const d = clone(q); delete d.id; return db.doc("quizzes/" + q.id).set(d); },
     setCat: (qid, c) => { const d = clone(c); delete d.id; return db.doc("quizzes/" + qid + "/categories/" + c.id).set(d); },
+    watchIdeas: (cb, err) => db.collection("ideas").onSnapshot(s => cb(mapDocs(s), s.metadata), err),
+    setIdea: x => { const d = clone(x); delete d.id; return db.doc("ideas/" + x.id).set(d); },
+    delIdea: id => db.doc("ideas/" + id).delete(),
     delCat: (qid, cid) => db.doc("quizzes/" + qid + "/categories/" + cid).delete(),
     /* takes the categories, answers and the live state with it */
     delQuiz: qid => db.doc("quizzes/" + qid).delete()
@@ -996,7 +1007,7 @@ function writeError(e) {
 let store = null, assetsApi = null, dbRef = null, amOwner = false;
 const uploading = new Set();
 let view = { name: "boot" };
-let home = { quizzes: [], loaded: false, slow: false, creating: false, unsub: null, timer: null };
+let home = { quizzes: [], loaded: false, slow: false, creating: false, unsub: null, timer: null, ideas: [], ideasState: "loading", ideaOpen: null, ideaDraft: "" };
 let cur = { qid: null, quiz: null, cats: [], loadedQuiz: false, loadedCats: false, slow: false, unsubs: [], timer: null, answers: {}, locked: new Set(), grace: new Map(), joins: [], gone: new Map(), live: null, liveLoaded: false, liveSent: "", inboxIds: [], room: null };
 let ui = { quizPanel: null, catPanel: null, importText: "", importMsg: "" };
 const dirtyCats = new Set(); const catTimers = {};
@@ -1112,6 +1123,8 @@ function goHome() {
       else if (list.length) home.loaded = true;
       if (view.name === "home") softRender();
     }, e => { home.loaded = true; home.error = true; clearTimeout(home.timer); if (view.name === "home") softRender(); });
+    store.watchIdeas(list => { home.ideas = list; home.ideasState = "ok"; if (view.name === "home") softRender(); },
+      () => { home.ideasState = "error"; if (view.name === "home") softRender(); });
   }
   render(); window.scrollTo(0, 0);
 }
@@ -1233,7 +1246,58 @@ function renderHome() {
   $("#app").replaceChildren(topBar(null), h("main", { class: "wrap stack" },
     h("h1", { class: "h1" }, "Deine Quizze"),
     h("p", { class: "muted" }, "Kategorien und Fragen anlegen, Punkte prüfen und am Quizabend im Vollbild präsentieren."),
-    form, ...listArea, backupSection()));
+    form, ...listArea, ideasSection(), backupSection()));
+}
+
+/* ---------- Ideas for categories ---------- */
+/* Only the host sees them. Each idea is its own row in the table ideas, so new ones can also be added from outside the app. */
+const ideaText = v => typeof v === "string" ? v : "";
+function saveIdea(x) {
+  const i = home.ideas.findIndex(o => o.id === x.id);
+  if (i < 0) home.ideas.push(x); else home.ideas[i] = x;
+  const snap = clone(x); queueWrite("idea:" + x.id, () => store.setIdea(snap));
+}
+function deleteIdea(id) {
+  home.ideas = home.ideas.filter(o => o.id !== id); home.ideaOpen = null;
+  queueWrite("idea:" + id, () => store.delIdea(id)); render();
+}
+function ideaRow(x) {
+  if (home.ideaOpen === x.id) {
+    const t = h("input", { class: "input", value: ideaText(x.title), maxlength: "200" });
+    const n = h("textarea", { class: "textarea", rows: "3" }); n.value = ideaText(x.note);
+    const close = () => { home.ideaOpen = null; render(); };
+    const save = () => {
+      if (!t.value.trim()) { toast("Gib der Idee einen Namen."); t.focus(); return; }
+      const now = home.ideas.find(o => o.id === x.id) || x;
+      saveIdea(Object.assign({}, now, { title: t.value.trim(), note: n.value.trim() })); close();
+    };
+    t.addEventListener("keydown", e => { if (e.key === "Enter") save(); });
+    return h("li", { class: "panel stack" }, h("label", { class: "field" }, h("span", null, "Idee"), t), h("label", { class: "field" }, h("span", null, "Notiz"), n),
+      h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: save }, "Speichern"), h("button", { class: "btn btn-ghost", onclick: close }, "Abbrechen"),
+        h("button", { class: "btn btn-ghost btn-danger", onclick: () => deleteIdea(x.id) }, icon("trash"), "Idee löschen")));
+  }
+  const name = ideaText(x.title) || "Ohne Namen", note = ideaText(x.note);
+  return h("li", { class: "idea" + (x.done === true ? " is-done" : "") },
+    h("label", { class: "check", title: "Umgesetzt" }, h("input", { type: "checkbox", checked: x.done === true, "aria-label": "Umgesetzt: " + name,
+      onchange: e => { saveIdea(Object.assign({}, x, { done: e.target.checked })); render(); } })),
+    h("button", { class: "idea-main", onclick: () => { home.ideaOpen = x.id; render(); } }, h("b", null, name), note ? h("span", null, note) : null));
+}
+function ideasSection() {
+  const at = x => Number(x.createdAt) || 0;
+  const list = home.ideas.slice().sort((a, b) => (a.done === true) - (b.done === true) || at(b) - at(a));
+  const inp = h("input", { class: "input", value: home.ideaDraft, placeholder: "z. B. Filmzitate", "aria-label": "Neue Idee", maxlength: "200", style: "flex:1;min-width:0;width:auto", oninput: e => { home.ideaDraft = e.target.value; } });
+  const add = () => {
+    const title = inp.value.trim(); if (!title) { inp.focus(); return; }
+    home.ideaDraft = ""; saveIdea({ id: uid(), title, note: "", done: false, createdAt: Date.now() }); render();
+    const next = document.querySelector("[aria-label='Neue Idee']"); if (next) next.focus();
+  };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+  return h("section", { class: "stack", style: "margin-top:34px" }, h("h2", { class: "h2" }, "Ideen für Kategorien"),
+    h("p", { class: "muted" }, "Nur du siehst diese Liste. Hak ab, was du umgesetzt hast, und tipp eine Idee an, um sie zu ändern."),
+    h("div", { class: "row", style: "flex-wrap:nowrap" }, inp, h("button", { class: "btn", onclick: add }, icon("plus"), "Hinzufügen")),
+    home.ideasState === "error" ? h("p", { class: "banner" }, "Die Ideen lassen sich gerade nicht laden. Lade die Seite neu.")
+      : home.ideasState === "loading" && !list.length ? h("p", { class: "muted" }, "Ideen werden geladen …")
+      : list.length ? h("ul", { class: "cat-list", style: "margin-top:12px" }, list.map(ideaRow)) : h("p", { class: "muted" }, "Noch keine Ideen gesammelt."));
 }
 
 /* ---------- Backup ---------- */
@@ -1248,7 +1312,7 @@ async function saveBackup() {
   if (backupBusy) return;
   setBackup("Sicherung wird erstellt …");
   try {
-    const out = { format: BACKUP, version: 1, createdAt: Date.now(), quizzes: await readOnce("quizzes"), images: {} }; let missing = 0;
+    const out = { format: BACKUP, version: 1, createdAt: Date.now(), quizzes: await readOnce("quizzes"), ideas: await readOnce("ideas"), images: {} }; let missing = 0;
     for (const q of out.quizzes) {
       q.categories = await readOnce("quizzes/" + q.id + "/categories");
       for (const id of q.categories.flatMap(c => catImages(c.data))) {
@@ -1270,7 +1334,7 @@ async function loadBackup(file) {
   try { d = JSON.parse(await file.text()); } catch (e) { d = null; }
   if (!d || d.format !== BACKUP || !Array.isArray(d.quizzes)) { toast("Das ist keine Sicherung aus dieser App."); return; }
   setBackup("Sicherung wird eingespielt …");
-  let added = 0, skipped = 0, open = null;
+  let added = 0, skipped = 0, ideas = 0, open = null;
   try {
     const have = new Set((await readOnce("quizzes")).map(q => q.id));
     for (const q of d.quizzes) {
@@ -1285,7 +1349,9 @@ async function loadBackup(file) {
       open = null; added++;
       setBackup("Sicherung wird eingespielt … " + (added + skipped) + " von " + d.quizzes.length);
     }
-    toast((added === 1 ? "1 Quiz" : added + " Quizze") + " eingespielt." + (skipped ? " " + skipped + " gab es schon, sie bleiben unverändert." : ""));
+    const known = new Set((await readOnce("ideas")).map(x => x.id));
+    for (const x of Array.isArray(d.ideas) ? d.ideas : []) if (!known.has(x.id)) { await cloud.db.doc("ideas/" + x.id).set(x.data); ideas++; }
+    toast((added === 1 ? "1 Quiz" : added + " Quizze") + (ideas ? " und " + (ideas === 1 ? "1 Idee" : ideas + " Ideen") : "") + " eingespielt." + (skipped ? " " + skipped + " gab es schon, sie bleiben unverändert." : ""));
   } catch (e) {
     /* a half-restored quiz would be skipped the next time, so it is taken out again */
     if (open) await cloud.db.doc("quizzes/" + open).delete().catch(() => {});
@@ -1297,7 +1363,7 @@ function backupSection() {
   const file = h("input", { type: "file", accept: ".json,application/json", hidden: "", onchange: e => { const f = e.target.files[0]; e.target.value = ""; if (f) loadBackup(f); } });
   const dis = backupBusy ? "" : null;
   return h("section", { class: "stack", style: "margin-top:34px" }, h("h2", { class: "h2" }, "Sicherung und Konto"),
-    h("p", { class: "muted" }, "Die Sicherung enthält alle Quizze mit Bildern und Punkten in einer Datei. Beim Einspielen kommen nur Quizze dazu, die es hier noch nicht gibt."),
+    h("p", { class: "muted" }, "Die Sicherung enthält alle Quizze mit Bildern und Punkten und deine Ideen in einer Datei. Beim Einspielen kommt nur dazu, was es hier noch nicht gibt."),
     backupBusy ? h("p", { role: "status" }, backupBusy) : null,
     h("div", { class: "row" }, h("button", { class: "btn", disabled: dis, onclick: saveBackup }, "Sicherung herunterladen"),
       h("button", { class: "btn", disabled: dis, onclick: () => file.click() }, "Sicherung einspielen"), file,

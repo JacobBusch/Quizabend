@@ -55,6 +55,14 @@ create table if not exists public.inbox (
   primary key (quiz_id, id)
 );
 
+-- Ideen für Kategorien, unabhängig von einem Quiz. data: title, note, done, createdAt (Millisekunden)
+create table if not exists public.ideas (
+  id text primary key check (id ~ '^[A-Za-z0-9_-]{1,40}$'),
+  data jsonb not null,
+  version integer not null default 1,
+  updated_at timestamptz not null default now()
+);
+
 create or replace function public.bump_version() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -145,7 +153,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['quizzes', 'categories', 'answers', 'live', 'inbox'] loop
+  foreach t in array array['quizzes', 'categories', 'answers', 'live', 'inbox', 'ideas'] loop
     execute format('drop trigger if exists bump_version on public.%I', t);
     execute format('create trigger bump_version before update on public.%I for each row execute function public.bump_version()', t);
     execute format('alter table public.%I enable row level security', t);
