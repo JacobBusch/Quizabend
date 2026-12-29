@@ -1,6 +1,6 @@
 # Quizabend
 
-Quiz-App für Familien- und Freundesabende. Der Spielleiter legt Kategorien und Fragen an, zeigt sie im Vollbild und vergibt Punkte. Mitspieler scannen einen QR-Code, geben ihren Namen ein und tippen ihre Antworten auf dem Handy, ohne Konto. Die Antworten werden automatisch geprüft, der Spielleiter kann jede Wertung ändern. Über einen eigenen QR-Code wird sein Handy zur Fernbedienung für die Präsentation.
+Quiz-App für Familien- und Freundesabende. Der Spielleiter sammelt Ideen, legt Kategorien und Fragen an, zeigt sie im Vollbild und vergibt Punkte. Mitspieler scannen einen QR-Code, geben ihren Namen ein und tippen ihre Antworten auf dem Handy, ohne Konto. Die Antworten werden automatisch geprüft, der Spielleiter kann jede Wertung ändern. Über einen eigenen QR-Code wird sein Handy zur Fernbedienung für die Präsentation.
 
 Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quizze, Antworten und Bilder liegen in einem Supabase-Projekt, nicht in diesem Repository.
 
