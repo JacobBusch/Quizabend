@@ -611,6 +611,44 @@ button.w-row:hover{background:var(--surface2)}
 .wiz .w-turn{border-width:1px}
 .wiz .w-badge.is-me{background:var(--surface);color:var(--accent);border:1px solid var(--accent)}
 .wiz .w-tab tfoot>tr>*{background:var(--surface2);color:var(--accent)}
+/* Phase 10: shares the calm look of the Wizard area, in dark green with apricot */
+:root.p10:root{
+  --bg:#14211F; --surface:#1D2D2A; --surface2:#283B37; --ink:#EEF0EA; --muted:#A5B5AF; --line:#354A45;
+  --accent:#E9B08C; --accent-ink:#2A1A10; --ok:#86CFA0; --ok-bg:#1D3A2D; --warn:#EBC07C; --warn-bg:#38301F;
+  --danger:#F0939A; --stage:#1D2D2A;
+}
+.k-strip small{display:block;color:var(--muted);font-size:.8rem;white-space:nowrap}
+.p-steps{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px;margin-top:7px}
+.p-steps i{height:7px;border-radius:3px;background:var(--surface2)}
+.p-steps i.is-done{background:var(--accent)}
+.p-steps i.is-now{background:none;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.p-who{flex:1;min-width:0;display:flex;align-items:center;gap:12px}
+.p-ph{flex:1.6;min-width:0}
+@media (max-width:700px){.p-who{display:block}.p-who>span{display:block}.p-ph .p-steps,.p-word{display:none}}
+.p-ph b{font-family:var(--display);font-weight:800;font-size:1.05rem;margin-right:8px;white-space:nowrap}
+.p-state{font-size:.9rem;font-weight:700;color:var(--muted);text-align:right;white-space:nowrap}
+.p-state.is-ok{color:var(--ok)}
+.p-total{min-width:2.4em;text-align:right;font-family:var(--display);font-weight:800;font-size:1.5rem;font-variant-numeric:tabular-nums}
+.p-big{font-family:var(--display);font-weight:800;font-size:2.1rem;line-height:1.1}
+.p-cards{display:flex;gap:4px;max-width:400px}
+.p-cards span{flex:1 1 0;max-width:34px;height:44px;border-radius:6px;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;font-family:var(--display);font-weight:800}
+.p-cards span.is-new{margin-left:12px}
+.p-cards.is-color span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.p-choice{display:grid;gap:8px}
+.p-choice .btn{white-space:normal}
+.p-choice .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.p-cnt{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.p-cnt>span{flex:1;line-height:1.25}
+.p-cnt small{display:block;color:var(--muted)}
+.p-cnt .btn{width:48px;padding:0;font-size:1.35rem}
+.p-cnt output{width:26px;text-align:center;font-family:var(--display);font-weight:800;font-size:1.45rem}
+.p-sum{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-top:10px;border-top:1px solid var(--line);font-weight:700}
+.btn-wide{width:100%}
+.p-edit{border:0;border-top:1px solid var(--line);margin:14px 0 0;padding:10px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:.85rem}
+.p-edit legend{float:left;grid-column:1/-1;font-weight:700;font-size:1rem}
+.p-edit .p-res{grid-column:1/-1}
+.p-edit .input{padding:6px;min-height:44px}
+@media (min-width:1500px){.w-screen .p-ph b{font-size:1.35rem}.w-screen .p-steps i{height:10px}.w-screen .p-state{font-size:1.1rem;min-width:7.5em}.w-screen .p-total{font-size:2.2rem}}
 details>summary{cursor:pointer;font-weight:700}
 @media (min-width:1000px){.w-cols{display:grid;grid-template-columns:minmax(400px,5fr) minmax(0,6fr);gap:24px;align-items:start}.wrap.k-wide:has(.w-cols){max-width:1700px}}
 @media (min-width:1500px){.w-screen .w-row{min-height:76px}.w-screen .w-name b{font-size:1.5rem}.w-screen .w-num b{font-size:2.2rem}.w-screen .w-row small{font-size:1rem}.w-screen .w-status{font-size:1.4rem}.w-screen .w-tab{font-size:1.15rem}}
@@ -625,7 +663,7 @@ details>summary{cursor:pointer;font-weight:700}
 <script src="lib/qrcode.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
-<script src="cloud.js?v=7"></script>
+<script src="cloud.js?v=8"></script>
 <script>
 (() => {
 "use strict";
@@ -1143,11 +1181,13 @@ const dirtyCats = new Set(); const catTimers = {};
 let quizDirty = false, quizTimer = null;
 let pendingRender = false;
 
-const wizLook = () => view.name === "game" ? home.games.some(g => g.id === view.id && g.kind === "wizard")
-  : view.name === "gameplay" && (game && game.live ? game.live.kind === "wizard" : /^#wizard/.test(location.hash));
+/* the kind of the game on screen, null elsewhere */
+const gameKind = () => view.name === "game" ? (home.games.find(g => g.id === view.id) || {}).kind
+  : view.name === "gameplay" ? (game && game.live ? game.live.kind : (/^#(\w+)-/.exec(location.hash) || [])[1]) : null;
 function render() {
   pendingRender = false;
-  document.documentElement.classList.toggle("wiz", wizLook());
+  document.documentElement.classList.toggle("wiz", ["wizard", "phase10"].includes(gameKind()));
+  document.documentElement.classList.toggle("p10", gameKind() === "phase10");
   if (view.name === "home") renderHome();
   else if (view.name === "quiz") renderQuiz();
   else if (view.name === "cat") renderCat();
@@ -1177,7 +1217,7 @@ function showProblem(text) {
 }
 const joinId = () => { const m = /^#mitspielen(?:-([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ""); return m ? m[1] || "" : null; };
 const remoteId = () => { const m = /^#leiter-([a-f0-9]{32})$/.exec(location.hash || ""); return m ? m[1] : null; };
-const gameId = () => { const m = /^#(?:kniffel|wizard)-([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ""); return m ? m[1] : null; };
+const gameId = () => { const m = /^#(?:kniffel|wizard|phase10)-([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ""); return m ? m[1] : null; };
 async function boot() {
   if (!cloud) { showProblem("Die App ist noch nicht mit der Datenbank verbunden."); return; }
   const secret = remoteId();
@@ -1466,7 +1506,7 @@ const dieIcon = n => h("span", { style: "display:inline-flex", "aria-hidden": "t
   + DOTS[n].map(d => '<circle cx="' + (7.5 + d % 3 * 6.5) + '" cy="' + (7.5 + Math.floor(d / 3) * 6.5) + '" r="2.4" fill="currentColor"/>').join("") + "</svg>" });
 
 let game = null;
-const GAMES = { kniffel: "Kniffel", wizard: "Wizard" };
+const GAMES = { kniffel: "Kniffel", wizard: "Wizard", phase10: "Phase 10" };
 const gameUrl = (id, kind) => location.origin + location.pathname + "#" + (kind || "kniffel") + "-" + id;
 const gameUnsaved = () => !!game && game.host && [...game.entries.values()].some(e => Object.keys(e.pend).length);
 const pendKey = id => "quizabend-kniffel-" + id, LS_NAME = "quizabend-name";
@@ -1601,7 +1641,7 @@ const rankEl = (list, me) => h("ol", { class: "pl-rank" }, byPlace(list).map(p =
 const winnerText = list => { const w = list.filter(p => p.place === 1).map(p => p.name); const n = roundOf(list), many = w.length > 1, who = w.join(", ").replace(/, ([^,]*)$/, " und $1");
   return n > 1 ? "Nach " + n + " Runden " + (many ? "liegen " : "liegt ") + who + " vorn" : who + (many ? " gewinnen" : " gewinnt"); };
 /* The points of all players at a glance, stays visible above the sheet */
-const stripEl = (list, me) => h("div", { class: "k-strip", role: "group", "aria-label": "Gesamtpunkte" }, byPlace(list).map(p => h("div", { class: p.id === me ? "me" : null }, h("span", null, h("i", { class: "sc-dot", style: "background:" + p.color }), p.name), h("b", null, p.total))));
+const stripEl = (list, me) => h("div", { class: "k-strip", role: "group", "aria-label": "Gesamtpunkte" }, byPlace(list).map(p => h("div", { class: p.id === me ? "me" : null }, h("span", null, h("i", { class: "sc-dot", style: "background:" + p.color }), p.name), h("b", null, p.total), p.sub ? h("small", null, p.sub) : null)));
 
 /* ---- Host: list of games ---- */
 const PHASES = { lobby: "Anmeldung offen", running: "läuft", ended: "beendet" };
@@ -1621,6 +1661,7 @@ function renderGames() {
   const when = g => new Date(g.createdAt || Date.now()).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   const best = g => {
     if (g.kind === "wizard") { const l = g.phase === "ended" && g.w ? wPlayers({ w: g.w }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
+    if (g.kind === "phase10") { const l = g.phase === "ended" && g.w ? pPlayers({ w: g.w, rule: g.rule }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
     const r = g.phase === "ended" && Array.isArray(g.result) ? g.result : []; return r.length ? r.filter(x => x.pts === r[0].pts).map(x => x.n).join(", ") + " (" + ptsLabel(r[0].pts) + ")" : ""; };
   $("#app").replaceChildren(topBar(null), h("main", { class: "wrap stack" }, areaSwitch(),
     h("h1", { class: "h1" }, "Spiele"),
@@ -1630,6 +1671,9 @@ function renderGames() {
     h("section", { class: "card stack" }, h("h2", { class: "h2 w-title" }, wHat(), "Wizard"),
       h("p", { class: "muted" }, "Ihr spielt mit euren Karten. Jeder tippt Ansage und Stiche auf dem Handy ein, der große Bildschirm zeigt alles auf einen Blick."),
       h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "wizard") }, icon("plus"), "Neue Wizard-Partie")),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Phase 10"),
+      h("p", { class: "muted" }, "Ihr spielt mit euren Karten. Am Ende jeder Runde tippt jeder ein, was noch auf der Hand ist. Die App zählt die Punkte und kennt die nächste Phase."),
+      h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "phase10") }, icon("plus"), "Neue Partie Phase 10")),
     olympics.length ? [h("h2", { class: "h2", style: "margin:28px 0 12px" }, "Olympiaden"), quizListEl(olympics)] : null,
     h("h2", { class: "h2", style: "margin:28px 0 12px" }, "Partien"),
     home.gamesState === "error" ? h("p", { class: "banner" }, "Die Partien lassen sich gerade nicht laden. Lade die Seite neu.")
@@ -1675,10 +1719,11 @@ function renderGameHost() {
   const g = home.games.find(x => x.id === view.id), app = $("#app"), back = topBar("Alle Spiele", goHome);
   if (!g) { app.replaceChildren(back, h("main", { class: "wrap" }, h("p", { class: "muted" }, home.gamesState === "loading" ? "Partie wird geladen …" : "Diese Partie gibt es nicht mehr."))); return; }
   const list = gamePlayers(g.phase), set = o => { game.ask = null; saveGame(Object.assign({}, g, o)); render(); };
-  if (g.kind !== "wizard" && wantAwake !== (g.phase === "running")) keepAwake(g.phase === "running");
+  if (!["wizard", "phase10"].includes(g.kind) && wantAwake !== (g.phase === "running")) keepAwake(g.phase === "running");
   const late = [...game.entries.values()].some(e => e.failed && Object.keys(e.pend).length) ? h("p", { class: "banner", role: "status" }, "Gerade keine Verbindung. Deine Einträge werden übertragen, sobald sie wieder da ist.") : null;
   const del = twice("del", "Partie löschen", "Wirklich löschen?", "btn-ghost btn-danger", () => { queueWrite("game:" + g.id, () => store.delGame(g.id)); home.games = home.games.filter(x => x.id !== g.id); goHome(); });
   if (g.kind === "wizard") { renderWizHost(g, back, del); return; }
+  if (g.kind === "phase10") { renderP10Host(g, back, del); return; }
   const edit = list.find(p => p.id === game.edit);
   if (edit && g.phase !== "lobby") {
     app.replaceChildren(topBar("Zur Partie", () => { game.edit = null; render(); }), h("main", { class: "wrap stack" }, h("h1", { class: "h1" }, "Block von " + edit.name), late,
@@ -1765,10 +1810,11 @@ function renderGamePlay() {
   const host = game.isHost ? h("button", { class: "btn btn-ghost", onclick: () => { const id = game.id; leaveGame(); history.replaceState(null, "", location.pathname); view = { name: "boot" }; startHost(); openGame(id); } }, "Spielleitung") : null;
   const on = !!live && live.phase === "running"; if (wantAwake !== on) keepAwake(on);
   if (!live) {
-    main.append(h("h1", { class: "h1" }, /^#wizard/.test(location.hash) ? "Wizard" : "Kniffel"), h("p", { class: "muted" }, game.loaded ? "Diese Partie gibt es nicht mehr. Scann den QR-Code der neuen Partie." : game.slow ? "Die Partie lässt sich gerade nicht laden. Prüfe die Internetverbindung." : "Partie wird geladen …"));
+    main.append(h("h1", { class: "h1" }, GAMES[gameKind()] || "Spiel"), h("p", { class: "muted" }, game.loaded ? "Diese Partie gibt es nicht mehr. Scann den QR-Code der neuen Partie." : game.slow ? "Die Partie lässt sich gerade nicht laden. Prüfe die Internetverbindung." : "Partie wird geladen …"));
     app.replaceChildren(topBar(null, null, host), main); return;
   }
   if (live.kind === "wizard" && live.w) { renderWizPlay(host); return; }
+  if (live.kind === "phase10" && live.w) { renderP10Play(host); return; }
   const list = gamePlayers(live.phase), me = list.find(p => p.id === live.me);
   const nextBtn = live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => { location.hash = "kniffel-" + live.next; } }, "Zur neuen Partie") : null;
   if (!me || game.rename) {
@@ -1782,7 +1828,7 @@ function renderGamePlay() {
   }
   const pill = h("span", { class: "row" }, h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name), host);
   const e = game.entries.get(me.id), rule = K_RULES[live.rule] ? h("p", { class: "note" }, K_RULES[live.rule] + ".") : "";
-  if (live.phase === "lobby") main.append(h("h1", { class: "h1" }, "Du bist dabei, " + me.name + "!"), h("p", { class: "muted" }, live.kind === "wizard" ? "Gleich geht es los. Hier sagst du dann deine Stiche an." : "Gleich geht es los. Dein Block erscheint hier, sobald die Partie startet."), rule,
+  if (live.phase === "lobby") main.append(h("h1", { class: "h1" }, "Du bist dabei, " + me.name + "!"), h("p", { class: "muted" }, live.kind !== "kniffel" ? "Gleich geht es los. Hier sagst du dann deine Stiche an." : "Gleich geht es los. Dein Block erscheint hier, sobald die Partie startet."), rule,
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Mitspieler"), h("ul", { class: "team-list" }, list.map(p => h("li", { class: "team-row" }, h("i", { class: "team-dot", style: "background:" + p.color }), p.id === me.id ? h("b", null, p.name) : p.name)))),
     h("div", null, h("button", { class: "btn", onclick: () => { game.rename = true; game.name = me.name; render(); } }, "Namen ändern")));
   else {
@@ -1826,12 +1872,12 @@ function wPlayers(live) {
 }
 const wWinner = list => { const l = list.filter(p => p.place === 1).map(p => p.name); return l.join(", ").replace(/, ([^,]*)$/, " und $1") + (l.length > 1 ? " gewinnen" : " gewinnt"); };
 const W_ERR = { turn: "Gerade ist jemand anderes dran.", sum: "Diese Zahl darf nicht angesagt werden, sonst geht die Rechnung genau auf.", late: "Die Ansage lässt sich nicht mehr zurücknehmen.",
-  open: "Es fehlen noch Stiche.", stale: "Der Stand hat sich gerade geändert. Schau nochmal nach." };
+  open: "Es fehlen noch Stiche.", missing: "Es fehlen noch Einträge.", out: "Es hat schon jemand anderes keine Karten mehr.", stale: "Der Stand hat sich gerade geändert. Schau nochmal nach." };
 async function wMove(move, pid) {
   const me = game; if (!me || me.moving) return false;
   me.moving = true; me.ask = null; closePick(); render();
   let d = null, bad = null;
-  try { d = await cloud.games.wizard(me.id, devId, pid || null, move); } catch (e) { bad = e; }
+  try { d = await cloud.games[me.live && me.live.kind === "phase10" ? "phase10" : "wizard"](me.id, devId, pid || null, move); } catch (e) { bad = e; }
   me.moving = false;
   if (game !== me) return false;
   const err = d && d.error;
@@ -1903,18 +1949,23 @@ function wSetup() {
   if (!ids.includes(s.first)) s.first = s.order[0] || null;
   return { s, list: s.order.map((id, i) => Object.assign({}, list.find(p => p.id === id), { color: COLORS[i % COLORS.length] })) };
 }
+/* Order of the seats and first dealer */
+function seatsEl(g, s, list) {
+  const n = list.length;
+  const move = (i, d) => () => { const o = s.order; [o[i], o[i + d]] = [o[i + d], o[i]]; render(); };
+  return h("section", { class: "card stack" }, h("h2", { class: "h2" }, n ? "Dabei: " + n : "Mitspieler"),
+    n ? [h("p", { class: "muted" }, "Sortiert die Namen so, wie ihr im Uhrzeigersinn am Tisch sitzt. Tippt an, wer zuerst gibt."),
+      h("ul", { class: "team-list" }, list.map((p, i) => h("li", { class: "team-row", "data-p": p.id }, h("i", { class: "team-dot", style: "background:" + p.color }), h("b", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, p.name),
+        h("button", { class: "btn w-first", "aria-pressed": s.first === p.id ? "true" : "false", onclick: () => { s.first = p.id; render(); } }, s.first === p.id ? "gibt zuerst" : "gibt"),
+        h("button", { class: "icon-btn", "aria-label": p.name + " nach oben", disabled: i ? null : "", onclick: move(i, -1) }, icon("up")),
+        h("button", { class: "icon-btn", "aria-label": p.name + " nach unten", disabled: i < n - 1 ? null : "", onclick: move(i, 1) }, icon("down")),
+        h("button", { class: "icon-btn", "aria-label": p.name + " entfernen", onclick: () => removePlayer(g, p) }, icon("trash")))))]
+      : h("p", { class: "muted" }, game.slow && !game.loaded ? "Die Mitspieler lassen sich gerade nicht laden. Prüfe die Internetverbindung." : "Noch niemand. Wer den Code scannt, erscheint hier."));
+}
 function renderWizLobby(g, back, del) {
   const { s, list } = wSetup(), n = list.length, max = n ? Math.floor(60 / Math.max(W_MIN, n)) : 20, len = Math.min(s.len || max, max), good = n >= W_MIN && n <= W_MAX;
-  const move = (i, d) => () => { const o = s.order; [o[i], o[i + d]] = [o[i + d], o[i]]; render(); };
   $("#app").replaceChildren(back, h("main", { class: "wrap stack" }, h("h1", { class: "h1 w-title" }, wHat(), "Neue Wizard-Partie"), joinBox(g),
-    h("section", { class: "card stack" }, h("h2", { class: "h2" }, n ? "Dabei: " + n : "Mitspieler"),
-      n ? [h("p", { class: "muted" }, "Sortiert die Namen so, wie ihr im Uhrzeigersinn am Tisch sitzt. Tippt an, wer zuerst gibt."),
-        h("ul", { class: "team-list" }, list.map((p, i) => h("li", { class: "team-row", "data-p": p.id }, h("i", { class: "team-dot", style: "background:" + p.color }), h("b", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, p.name),
-          h("button", { class: "btn w-first", "aria-pressed": s.first === p.id ? "true" : "false", onclick: () => { s.first = p.id; render(); } }, s.first === p.id ? "gibt zuerst" : "gibt"),
-          h("button", { class: "icon-btn", "aria-label": p.name + " nach oben", disabled: i ? null : "", onclick: move(i, -1) }, icon("up")),
-          h("button", { class: "icon-btn", "aria-label": p.name + " nach unten", disabled: i < n - 1 ? null : "", onclick: move(i, 1) }, icon("down")),
-          h("button", { class: "icon-btn", "aria-label": p.name + " entfernen", onclick: () => removePlayer(g, p) }, icon("trash")))))]
-        : h("p", { class: "muted" }, game.slow && !game.loaded ? "Die Mitspieler lassen sich gerade nicht laden. Prüfe die Internetverbindung." : "Noch niemand. Wer den Code scannt, erscheint hier.")),
+    seatsEl(g, s, list),
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Regeln"),
       h("label", { class: "k-rule" }, h("input", { type: "checkbox", checked: s.rule === "pm1", onchange: e => { s.rule = e.target.checked ? "pm1" : "frei"; render(); } }),
         h("span", null, h("b", null, "Die Ansagen dürfen nicht aufgehen"), h("span", null, "Die letzte Person darf keine Zahl nennen, mit der genauso viele Stiche angesagt sind, wie es Karten gibt."))),
@@ -2023,6 +2074,227 @@ function renderWizPlay(host) {
     main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Alle Ansagen"), wTableau(rd, list, me && me.id)));
   }
   main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block"), wTable(live, list), wLegend(live)));
+  const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
+  $("#app").replaceChildren(topBar(null, null, h("span", { class: "row" }, me ? h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name) : null, host)), main);
+  if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
+}
+
+/* ---------- Games: Phase 10 ---------- */
+/* As with Wizard the cards are on the table. After a round everyone enters what is left in the hand. The state is games.data.w,
+   changed by phase10_move alone (see schema.sql). Rule "orig": only a completed phase leads to the next one,
+   "ten": everyone moves on after every round and the points decide. Few points are good. */
+const P_MIN = 2, P_MAX = 6, P_HAND = 10;
+const P_PHASES = [["2 Drillinge", "444 999"], ["1 Drilling und 1 Viererfolge", "777 1234"], ["1 Vierling und 1 Viererfolge", "5555 6789"], ["1 Siebenerfolge", "2345678"], ["1 Achterfolge", "12345678"],
+  ["1 Neunerfolge", "123456789"], ["2 Vierlinge", "3333 8888"], ["7 Karten einer Farbe", "2355789"], ["1 Fünfling und 1 Zwilling", "66666 22"], ["1 Fünfling und 1 Drilling", "11111 999"]]
+  .map(([name, ex]) => ({ name, ex, size: ex.replace(" ", "").length }));
+const P_CARDS = [["Zahlen 1 bis 9", 5, "1–9", 10], ["Zahlen 10 bis 12", 10, "10–12", 10], ["Aussetzen", 15, "Auss.", 4], ["Joker", 25, "Joker", 8]];
+const pCount = c => c.reduce((a, b) => a + b, 0), pPts = c => c.reduce((s, n, i) => s + n * P_CARDS[i][1], 0), pOut = e => !!e && !pCount(e.c);
+const listText = l => l.join(", ").replace(/, ([^,]*)$/, " und $1");
+/* One round, calculated. tie: only those with equal points play, the first without cards wins */
+function pRound(w, r) {
+  const rd = w.rounds[r] || {}, e = rd.e || {}, n = w.order.length, tie = !!rd.k, who = rd.k || w.order;
+  const from = (x, set) => w.order.map((_, i) => w.order[(w.first + x + i) % n]).filter(p => set.includes(p));
+  const seat = from(r, who), dealer = seat[0], seq = seat.slice(1).concat(dealer), out = who.find(p => pOut(e[p])) || null;
+  return { r, no: r + 1, e, tie, who, dealer, seq, out, done: !!out && (tie || who.every(p => e[p])), missing: who.filter(p => !e[p]), nextDealer: set => from(r + 1, set)[0] };
+}
+/* Players in the order of the seats. hist: per round phase, completed or not, points and running total, null while a round is open */
+function pPlayers(live) {
+  const w = live.w, ten = live.rule === "ten", rounds = w.rounds.map((_, r) => pRound(w, r)), last = rounds[rounds.length - 1];
+  const list = w.order.map((id, i) => {
+    const p = (live.players || []).find(x => x.id === id); let total = 0, ok = 0;
+    const hist = rounds.map(rd => {
+      if (rd.tie) return null;
+      const phase = ten ? rd.no : Math.min(w.len, ok + 1), e = rd.e[id];
+      if (!rd.done) return { phase, open: true };
+      total += pPts(e.c); if (e.ok) ok++;
+      return { phase, ok: e.ok, pts: pPts(e.c), total };
+    });
+    const fin = !ten && ok >= w.len;
+    return { id, name: String((p && p.n) || (w.names || {})[id] || "Mitspieler"), color: COLORS[i % COLORS.length], hist, total, ok, fin, past: [],
+      phase: ten ? Math.min(w.len, rounds.length + (last.done ? 1 : 0)) : Math.min(w.len, ok + 1) };
+  });
+  const won = last.tie && last.out, better = (a, b) => won && a.id === won ? b.id !== won : won && b.id === won ? false : !ten && a.ok !== b.ok ? a.ok > b.ok : a.total < b.total;
+  list.forEach(p => { p.place = 1 + list.filter(o => better(o, p)).length; p.sub = p.fin ? "fertig" : "Phase " + p.phase; });
+  return list;
+}
+/* What follows the last round: over, a tie, or the next round with its dealer */
+function pState(live, list) {
+  const w = live.w, rd = pRound(w, w.rounds.length - 1), fin = list.filter(p => p.fin), min = Math.min(...fin.map(p => p.total)), lead = fin.filter(p => p.total === min).map(p => p.id);
+  const over = rd.done && (rd.tie || (live.rule === "ten" ? rd.no >= w.len : lead.length === 1)), tie = rd.done && !over && lead.length > 1 ? lead : null;
+  return { rd, over, tie, next: rd.nextDealer(tie || w.order), go: over ? "Endstand anzeigen" : tie ? "Stechen starten" : "Runde " + (rd.no + 1) + " starten" };
+}
+const pWinner = (list, over) => { const l = list.filter(p => p.place === 1).map(p => p.name); return listText(l) + (over ? (l.length > 1 ? " gewinnen" : " gewinnt") : l.length > 1 ? " liegen vorn" : " liegt vorn"); };
+const pTitle = (live, rd) => rd.tie ? "Stechen" : "Runde " + rd.no + (live.rule === "ten" ? " von " + live.w.len : "");
+const pSteps = (p, len) => h("div", { class: "p-steps", style: "--n:" + len, "aria-hidden": "true" }, Array.from({ length: len }, (_, i) => h("i", { class: p.hist.some(x => x && x.ok && x.phase === i + 1) ? "is-done" : !p.fin && i + 1 === p.phase ? "is-now" : null })));
+const pCards = n => { const x = P_PHASES[n - 1], a = [];
+  x.ex.split(" ").forEach((grp, g) => [...grp].forEach((c, i) => a.push(h("span", { class: g && !i ? "is-new" : null }, c))));
+  return [h("div", { class: "p-cards" + (n === 8 ? " is-color" : ""), "aria-hidden": "true" }, a), h("p", { class: "note" }, n === 8 ? "Beispiel. Die Zahlen sind egal." : "Beispiel. Die Farben sind egal.")]; };
+
+/* ---- Parts for phone and big screen ---- */
+/* The hand of one player. st keeps what is chosen until it is confirmed: how (out, ok, no) and cards c */
+function pForm(st, rd, p, phase, save) {
+  const box = h("div", { class: "stack" }), taken = rd.out && rd.out !== p.id;
+  const size = P_PHASES[phase - 1].size;
+  const draw = focus => {
+    const cnt = pCount(st.c), pts = pPts(st.c), counts = st.how === "ok" || st.how === "no";
+    const pick = (how, label) => h("button", { class: "btn btn-big", "aria-pressed": st.how === how ? "true" : "false", disabled: how === "out" && taken ? "" : null, onclick: () => { st.how = how; draw(label); }, "aria-label": label }, label);
+    const step = (i, d) => { const label = P_CARDS[i][0] + (d > 0 ? ": eine mehr" : ": eine weniger"), no = d < 0 ? !st.c[i] : cnt >= P_HAND || st.c[i] >= P_CARDS[i][3];
+      return h("button", { class: "btn", "aria-label": label, disabled: no ? "" : null, onclick: () => { st.c[i] += d; draw(label); } }, d > 0 ? "+" : "−"); };
+    const hint = !counts || !cnt ? null : st.how === "no" && cnt !== P_HAND ? "Ohne ausgelegte Phase sind es am Ende eigentlich genau 10 Karten. Zähl nochmal nach."
+      : st.how === "ok" && cnt > P_HAND - size ? "Phase " + phase + " braucht " + size + " Karten, dann bleiben höchstens " + (P_HAND - size) + " übrig. Zähl nochmal nach." : null;
+    const ready = st.how === "out" || (counts && cnt > 0);
+    box.replaceChildren(...[
+      h("div", { class: "p-choice", role: "group", "aria-label": "Ergebnis" }, pick("out", "Keine Karten mehr"), pick("ok", "Phase " + phase + " geschafft, Karten übrig"), pick("no", "Phase " + phase + " nicht geschafft")),
+      counts ? h("div", null, h("h3", { class: "h2", style: "margin-bottom:10px" }, "Welche Karten sind noch auf der Hand?"), P_CARDS.map(([name, val], i) => h("div", { class: "p-cnt" }, h("span", null, h("b", null, name), h("small", null, "je " + val + " Punkte")), step(i, -1), h("output", null, st.c[i]), step(i, 1))),
+        h("div", { class: "p-sum" }, h("span", null, cardsLabel(cnt)), h("span", { class: "p-big" }, ptsLabel(pts)))) : null,
+      hint ? h("p", { class: "banner", role: "status" }, hint) : null,
+      h("button", { class: "btn btn-primary btn-big btn-wide", disabled: ready && !game.moving ? null : "", onclick: () => save({ ok: st.how !== "no", c: st.how === "out" ? [0, 0, 0, 0] : st.c }) },
+        st.how === "out" ? "Keine Karten mehr bestätigen" : !counts ? "Erst oben auswählen" : cnt ? ptsLabel(pts) + " bestätigen" : "Erst die Karten zählen")].filter(Boolean));
+    const f = focus && [...box.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === focus);
+    if (f) (f.disabled ? box.lastChild : f).focus();
+  };
+  draw(); return box;
+}
+const pDraft = e => e ? { how: pOut(e) ? "out" : e.ok ? "ok" : "no", c: e.c.slice() } : { how: null, c: [0, 0, 0, 0] };
+/* Everyone by place. While a round is being counted the points stay hidden behind "eingetragen" until all are in */
+function pTableau(live, list, rd, meId, act) {
+  const any = Object.keys(rd.e).length > 0;
+  return h("ol", { class: "w-list" }, byPlace(list).map(p => {
+    const e = rd.e[p.id], x = p.hist[rd.r], plays = rd.who.includes(p.id);
+    const state = rd.tie ? (!plays ? "" : rd.out === p.id ? "gewonnen" : rd.done ? "" : "sticht mit") : rd.done ? "+" + x.pts : !any ? "" : pOut(e) ? "keine Karten" : e ? "eingetragen" : "zählt noch";
+    const kids = [h("span", { class: "p-who" }, h("span", { class: "w-name" }, h("b", null, p.name), h("small", null, !rd.done && p.id === rd.dealer ? h("span", { class: "w-deal" }, "gibt") : null, "Platz " + p.place)),
+      h("span", { class: "p-ph" }, h("b", null, p.fin ? "Fertig" : "Phase " + p.phase), h("small", null, p.fin ? "" : P_PHASES[p.phase - 1].name), pSteps(p, live.w.len))),
+      h("span", { class: "p-state" + (rd.done ? (x ? x.ok : rd.out === p.id) ? " is-ok" : "" : e ? " is-ok" : "") }, state), h("span", { class: "p-total" }, p.total)];
+    const cls = "w-row" + (p.id === meId ? " me" : "");
+    return h("li", { style: "--c:" + p.color }, act && plays ? h("button", { class: cls, "data-p": p.id, onclick: () => act(p) }, kids) : h("div", { class: cls, "data-p": p.id }, kids));
+  }));
+}
+function pTable(live, list, edit) {
+  const rounds = live.w.rounds.map((_, r) => pRound(live.w, r));
+  return h("section", { class: "w-block" }, h("div", { class: "scroll" }, h("table", { class: "k-tab w-tab" },
+    h("thead", null, h("tr", null, h("th", { scope: "col" }, "Runde"), list.map(p => h("th", { scope: "col" }, h("i", { class: "sc-dot", style: "background:" + p.color }), " " + p.name)))),
+    h("tbody", null, rounds.map(rd => h("tr", { class: rd.done ? null : "w-cur" }, h("th", { scope: "row" }, rd.tie ? "Stechen" : edit && rd.done ? h("button", { class: "k-who", title: "Runde " + rd.no + " berichtigen", onclick: () => edit(rd) }, rd.no) : rd.no),
+      list.map(p => { const x = p.hist[rd.r];
+        if (rd.tie) return h("td", { class: rd.out === p.id ? "w-hit" : null }, rd.out === p.id ? h("b", null, "gewonnen") : rd.who.includes(p.id) ? h("small", null, rd.done ? "✗" : "dabei") : "");
+        return h("td", { class: x.ok ? "w-hit" : null }, h("small", null, h("span", { class: "p-word" }, "Phase "), x.phase + (x.open ? "" : x.ok ? " ✓" : " ✗")), x.open ? null : h("b", null, x.total)); })))),
+    h("tfoot", null, h("tr", null, h("th", { scope: "row" }, "Punkte"), list.map(p => h("td", null, p.total)))))),
+    h("p", { class: "note" }, "Phase der Runde, daneben der Punktestand. Wenige Punkte sind gut." + (edit ? " Tipp auf eine Rundenzahl, um eine gewertete Runde zu berichtigen." : "")));
+}
+const pMissing = (rd, list, meId) => listText(rd.missing.filter(id => id !== meId).map(id => list.find(p => p.id === id).name).concat(rd.missing.includes(meId) ? "du" : []));
+/* All have entered cards, but nobody went out */
+const pNobody = rd => !rd.tie && !rd.missing.length && !rd.out ? h("p", { class: "banner", role: "status" }, "Alle haben noch Karten eingetragen. Wer hatte keine mehr? Bitte ändern.") : null;
+
+/* ---- Big screen ---- */
+function renderP10Lobby(g, back, del) {
+  const { s, list } = wSetup(), n = list.length, good = n >= P_MIN && n <= P_MAX, len = s.len || 10; if (s.rule === "pm1") s.rule = "orig";
+  const opt = (v, title, text) => h("label", { class: "k-rule" }, h("input", { type: "radio", name: "p-rule", checked: s.rule === v, onchange: () => { s.rule = v; render(); } }), h("span", null, h("b", null, title), h("span", null, text)));
+  $("#app").replaceChildren(back, h("main", { class: "wrap stack" }, h("h1", { class: "h1" }, "Neue Partie Phase 10"), joinBox(g),
+    seatsEl(g, s, list),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Regeln"),
+      opt("orig", "Original", "Nur wer die Phase schafft, kommt zur nächsten. Es gewinnt, wer zuerst die letzte Phase schafft, bei mehreren in derselben Runde die niedrigste Punktzahl."),
+      opt("ten", "Alle rücken jede Runde weiter", "Auch wer die Phase nicht schafft, kommt zur nächsten. Nach der letzten Runde gewinnt die niedrigste Punktzahl. Das geht schneller."),
+      h("label", { class: "field" }, h("span", null, s.rule === "ten" ? "Anzahl der Runden" : "Gespielt wird bis"), h("select", { class: "input", onchange: e => { s.len = Number(e.target.value); render(); } },
+        Array.from({ length: 10 }, (_, i) => 10 - i).map(x => h("option", { value: x, selected: x === len ? "" : null }, (s.rule === "ten" ? x + (x === 1 ? " Runde" : " Runden") : "Phase " + x) + (x === 10 ? " (ganze Partie)" : "")))))),
+    h("button", { class: "btn btn-primary btn-big", disabled: good && !game.moving ? null : "", onclick: () => { home.area = "games"; wMove({ t: "start", order: s.order, first: s.order.indexOf(s.first), len, rule: s.rule }); window.scrollTo(0, 0); } }, icon("play"), "Partie starten"),
+    h("p", { class: "note" }, good ? "Nach dem Start kann niemand mehr dazukommen." : n > P_MAX ? "Phase 10 geht mit höchstens 6 Personen. Entferne " + (n - P_MAX) + "." : "Phase 10 geht mit 2 bis 6 Personen. Es " + (P_MIN - n === 1 ? "fehlt noch 1." : "fehlen noch " + (P_MIN - n) + ".")),
+    h("div", null, del)));
+}
+/* The host enters for someone, for example without a phone */
+function pHostPick(rd, p) {
+  const e = rd.e[p.id], put = x => wMove({ t: "enter", r: rd.r, e: x }, p.id);
+  openPick(p.name, rd.tie ? h("button", { class: "btn btn-primary btn-big", disabled: rd.out && rd.out !== p.id ? "" : null, onclick: () => put({ ok: true, c: [0, 0, 0, 0] }) }, p.name + " hat zuerst keine Karten mehr") : pForm(pDraft(e), rd, p, p.hist[rd.r].phase, put),
+    e ? h("button", { class: "btn btn-ghost btn-danger", onclick: () => put(null) }, icon("trash"), "Eintrag leeren") : null);
+}
+/* Correct a finished round */
+function pEdit(rd, list) {
+  const v = {}, msg = h("p", { class: "note", role: "status" }), hand = {};
+  const ok = h("button", { class: "btn btn-primary btn-big btn-wide", onclick: () => { const e = {}; list.forEach(p => { const x = v[p.id]; e[p.id] = { ok: x.how !== "no", c: x.how === "out" ? [0, 0, 0, 0] : x.c }; }); wMove({ t: "edit", r: rd.r, e }); } }, "Runde speichern");
+  const check = () => {
+    const outs = list.filter(p => v[p.id].how === "out").length, bad = list.find(p => v[p.id].how !== "out" && (!pCount(v[p.id].c) || pCount(v[p.id].c) > P_HAND));
+    list.forEach(p => hand[p.id].forEach(el => { el.hidden = v[p.id].how === "out"; }));
+    ok.disabled = outs !== 1 || !!bad;
+    msg.textContent = outs !== 1 ? "Genau eine Person hat am Ende keine Karten mehr." : bad ? "Bei " + bad.name + " müssen es 1 bis 10 Karten sein." : "Die Einträge passen.";
+  };
+  const sel = (label, val, opts, set) => h("select", { class: "input", "aria-label": label, onchange: e => { set(e.target.value); check(); } }, opts.map(([x, t]) => h("option", { value: x, selected: x === val ? "" : null }, t)));
+  openPick("Runde " + rd.no + " berichtigen", list.map(p => {
+    const x = v[p.id] = pDraft(rd.e[p.id]), phase = p.hist[rd.r].phase;
+    hand[p.id] = P_CARDS.map(([name, , short, max], i) => h("label", null, short, sel(name + " bei " + p.name, x.c[i], Array.from({ length: max + 1 }, (_, k) => [k, k]), n => { x.c[i] = Number(n); })));
+    return h("fieldset", { class: "p-edit" }, h("legend", null, p.name), h("div", { class: "p-res" }, sel("Ergebnis von " + p.name, x.how, [["out", "Keine Karten mehr"], ["ok", "Phase " + phase + " geschafft"], ["no", "Phase " + phase + " nicht geschafft"]], how => { x.how = how; })), hand[p.id]);
+  }), msg, ok);
+  check();
+}
+function renderP10Host(g, back, del) {
+  const live = game.live;
+  if (!live) { $("#app").replaceChildren(back, h("main", { class: "wrap" }, h("p", { class: "muted" }, game.slow ? "Die Partie lässt sich gerade nicht laden. Prüfe die Internetverbindung." : "Partie wird geladen …"))); return; }
+  if (live.phase === "lobby") { renderP10Lobby(g, back, del); return; }
+  const list = pPlayers(live), st = pState(live, list), rd = st.rd, ended = live.phase === "ended", name = id => list.find(p => p.id === id).name;
+  if (wantAwake !== !ended) keepAwake(!ended);
+  const full = h("button", { class: "btn btn-ghost", onclick: toggleFs }, icon("full"), "Vollbild"), block = pTable(live, list, ended ? null : r => pEdit(r, list));
+  if (ended) {
+    const next = () => { const n = newGame(live.rule, "phase10"); saveGame(Object.assign({}, home.games.find(x => x.id === g.id) || g, { phase: "ended", w: live.w, next: n.id }), () => tellOld(g.id)); };
+    $("#app").replaceChildren(topBar("Alle Spiele", goHome, full), h("main", { class: "wrap k-wide stack w-screen" }, h("h1", { class: "h1" }, pWinner(list, st.over) + "!"),
+      h("div", { class: "w-cols" }, pRank(live, list), block),
+      h("div", { class: "row" }, live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => openGame(live.next) }, "Zur neuen Partie") : h("button", { class: "btn btn-primary btn-big", onclick: next }, icon("plus"), "Neue Partie bei 0"),
+        h("button", { class: "btn", disabled: busyAttr(), onclick: () => wMove({ t: "reopen" }) }, "Partie nochmal öffnen"), del)));
+    return;
+  }
+  const any = Object.keys(rd.e).length;
+  const status = !rd.done && any ? "Zählt jetzt eure Karten" : !rd.done ? [h("b", null, name(rd.dealer)), " gibt, ", h("b", null, name(rd.seq[0])), " fängt an"] : st.over ? pWinner(list, true) + "!" : st.tie ? ["Gleichstand: ", listText(st.tie.map(name)) + " stechen"] : [h("b", null, name(st.next)), " gibt als Nächstes"];
+  const right = rd.done ? "" : rd.tie ? "Wer zuerst keine Karten mehr hat, gewinnt" : any ? any + " von " + rd.who.length + " eingetragen" : "10 Karten für jeden";
+  $("#app").replaceChildren(topBar("Alle Spiele", goHome, full), h("main", { class: "wrap k-wide stack w-screen" },
+    h("div", { class: "w-cols" }, h("section", { class: "stack" }, h("h1", { class: "h1" }, pTitle(live, rd) + (rd.done ? (rd.tie ? " ist entschieden" : " ist gewertet") : any ? " ist zu Ende" : "")), h("div", { class: "w-status", role: "status" }, h("span", null, status), h("span", { class: "w-sum" }, right)), pNobody(rd),
+      pTableau(live, list, rd, null, p => pHostPick(rd, p)),
+      rd.done ? h("div", { class: "row" }, h("button", { class: "btn btn-primary btn-big", disabled: busyAttr(), onclick: () => wMove({ t: "next", r: rd.r }) }, icon("play"), st.go)) : null), block),
+    h("p", { class: "note" }, "Tipp auf einen Namen, um für jemanden einzutragen."),
+    h("details", { class: "card" }, h("summary", null, "QR-Code zum Zuschauen"), h("div", { style: "margin-top:12px" }, qrSvg(gameUrl(g.id, "phase10"), 150, "QR-Code für die Partie Phase 10"))),
+    h("div", { class: "row" }, twice("end", "Partie vorzeitig beenden", "Wirklich beenden? Die laufende Runde zählt nicht.", "", () => wMove({ t: "end" })), del)));
+}
+const pRank = (live, list, meId) => h("ol", { class: "w-list" }, byPlace(list).map(p => h("li", { style: "--c:" + p.color }, h("div", { class: "w-row" + (p.id === meId ? " me" : "") },
+  h("span", { class: "w-name" }, h("b", null, p.place + ". " + p.name), h("small", null, p.ok + " von " + live.w.len + " Phasen geschafft")), h("span", { class: "p-total" }, p.total)))));
+
+/* ---- Player's phone ---- */
+function pTurn(live, st, me, list) {
+  const rd = st.rd, name = id => list.find(p => p.id === id).name, e = rd.e[me.id], any = Object.keys(rd.e).length > 0, plays = rd.who.includes(me.id), x = me.hist[rd.r];
+  const save = async v => { const g = game; if (await wMove({ t: "enter", r: rd.r, e: v })) { g.pf = null; render(); window.scrollTo(0, 0); } };
+  const open = () => { game.pf = Object.assign({ r: rd.r }, pDraft(e)); render(); window.scrollTo(0, 0); };
+  if (game.pf && game.pf.r !== rd.r) game.pf = null;
+  const first = rd.seq[0], deals = rd.dealer === me.id;
+  const badge = h("p", { class: "w-badge" + (deals ? " is-me" : "") }, deals ? "Du bist mit Geben dran: 10 Karten für jeden. " + name(first) + " fängt an." : name(rd.dealer) + " gibt, " + (first === me.id ? "du fängst" : name(first) + " fängt") + " an.");
+  if (rd.tie && !rd.done) return [badge, !plays ? h("p", { class: "muted" }, listText(rd.who.map(name)) + " stechen um den Sieg.")
+    : h("section", { class: "card stack w-turn" }, h("p", { class: "muted" }, "Gleichstand! Ihr spielt nochmal"), h("p", { class: "p-big" }, "Phase " + live.w.len), h("h2", { class: "h2" }, P_PHASES[live.w.len - 1].name), pCards(live.w.len), h("p", null, "Wer zuerst keine Karten mehr hat, gewinnt."),
+      twice("tie", "Ich habe keine Karten mehr", "Wirklich? Damit gewinnst du.", "btn-primary btn-big btn-wide", () => save({ ok: true, c: [0, 0, 0, 0] })))];
+  /* counting begins as soon as somebody has entered something */
+  if (plays && !rd.tie && (game.pf || (any && !e))) {
+    if (!game.pf) game.pf = Object.assign({ r: rd.r }, pDraft(null));
+    return [rd.out && rd.out !== me.id ? h("p", { class: "w-badge" }, name(rd.out) + " hat keine Karten mehr.") : null,
+      h("section", { class: "card stack w-turn" }, h("h2", { class: "h2" }, "Wie ist die Runde für dich ausgegangen?"), pForm(game.pf, rd, me, x.phase, save)),
+      e || !any ? h("button", { class: "btn btn-wide", onclick: () => { game.pf = null; render(); } }, e ? "Nichts ändern" : "Zurück, die Runde läuft noch") : null];
+  }
+  const change = plays && !rd.tie ? h("button", { class: "btn btn-wide", onclick: open }, "Meine Eingabe ändern") : null;
+  if (!rd.done) return e ? [pNobody(rd), h("section", { class: "card stack" }, h("h2", { class: "h2" }, pOut(e) ? "Du hast keine Karten mehr" : "Eingetragen: " + ptsLabel(pPts(e.c))), h("p", { class: "muted" }, rd.missing.length ? "Es fehlt noch: " + pMissing(rd, list) + "." : "Alle haben eingetragen.")), change,
+      h("button", { class: "btn btn-ghost btn-danger btn-wide", disabled: busyAttr(), onclick: () => save(null) }, "Eintrag löschen")]
+    : [badge, h("section", { class: "card stack w-turn" }, h("p", { class: "muted" }, "Deine Aufgabe"), h("p", { class: "p-big" }, "Phase " + x.phase), h("h2", { class: "h2" }, P_PHASES[x.phase - 1].name), pCards(x.phase), pSteps(me, live.w.len)),
+      h("button", { class: "btn btn-primary btn-big btn-wide", onclick: open }, "Runde ist zu Ende")];
+  const go = () => h("button", { class: "btn btn-primary btn-big btn-wide", disabled: busyAttr(), onclick: () => wMove({ t: "next", r: rd.r }) }, st.go);
+  const res = rd.tie ? h("section", { class: "card stack w-res" + (rd.out === me.id ? "" : " is-bad") }, h("p", { class: "p-big" }, rd.out === me.id ? "Gewonnen!" : name(rd.out) + " gewinnt"))
+    : h("section", { class: "card stack", style: "text-align:center" }, h("p", { class: "muted" }, "Phase " + x.phase + (x.ok ? " geschafft!" : " nicht geschafft.") + (st.over || me.fin ? "" : live.rule === "orig" && !x.ok ? " Du versuchst sie nochmal:" : " Als Nächstes kommt")),
+      st.over || me.fin ? null : [h("p", { class: "p-big" }, "Phase " + me.phase), h("h2", { class: "h2" }, P_PHASES[me.phase - 1].name)], pSteps(me, live.w.len), h("p", { class: "muted" }, "+" + ptsLabel(x.pts) + ", zusammen " + me.total));
+  return [res, st.over ? go() : [st.tie ? h("p", { class: "banner" }, "Gleichstand: " + listText(st.tie.map(name)) + " stechen um den Sieg.") : null,
+    st.next === me.id ? h("section", { class: "card stack w-turn" }, h("h2", { class: "h2" }, "Du bist mit Geben dran"), h("p", { class: "muted" }, "Teile gleich 10 Karten " + (st.tie ? "an alle aus, die stechen." : "an jeden aus.")), go()) : h("p", { class: "w-badge" }, name(st.next) + " gibt als Nächstes und startet " + (st.tie ? "das Stechen." : "Runde " + (rd.no + 1) + "."))], change];
+}
+function renderP10Play(host) {
+  const live = game.live, list = pPlayers(live), st = pState(live, list), rd = st.rd, me = list.find(p => p.id === live.me), main = h("main", { class: "wrap stack" }), any = Object.keys(rd.e).length > 0;
+  if (live.phase === "ended") {
+    const win = pWinner(list, st.over);
+    main.append(h("h1", { class: "h1" }, !me ? win + "!" : me.place === 1 && st.over ? "Gewonnen!" : "Platz " + me.place), me ? h("p", { class: "muted" }, win + ".") : "",
+      live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => { location.hash = "phase10-" + live.next; } }, "Zur neuen Partie") : "", pRank(live, list, me && me.id));
+  } else {
+    main.append(stripEl(list, me && me.id), h("h1", { class: "h1" }, pTitle(live, rd) + (rd.done ? (rd.tie ? " ist entschieden" : " ist gewertet") : any ? " ist zu Ende" : "")));
+    if (!me) main.append(h("p", { class: "banner" }, "Diese Partie läuft schon. Du kannst hier zuschauen und bei der nächsten mitspielen."));
+    else main.append(...pTurn(live, st, me, list).flat().filter(Boolean));
+    main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, rd.done ? "Zwischenstand" : "Alle Mitspieler"), pTableau(live, list, rd, me && me.id)));
+  }
+  main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block"), pTable(live, list)));
   const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
   $("#app").replaceChildren(topBar(null, null, h("span", { class: "row" }, me ? h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name) : null, host)), main);
   if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
