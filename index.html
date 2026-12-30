@@ -34,6 +34,7 @@
   --danger:#FF7E89; color-scheme:dark;
 }
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html:has(.k-strip){scroll-padding-top:calc(env(safe-area-inset-top,0px) + 130px)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
@@ -528,6 +529,13 @@ button.k-row:hover{background:var(--surface2)}
 .k-keys button small{display:block;font-family:var(--body);font-weight:400;font-size:.78rem;color:var(--muted)}
 .k-keys button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .k-keys button[aria-pressed="true"] small{color:inherit}
+.k-strip{position:sticky;top:calc(env(safe-area-inset-top,0px) + 57px);z-index:4;display:flex;gap:6px;overflow-x:auto;margin:-22px -16px 0;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.k-strip>div{flex:1 0 auto;min-width:76px;max-width:150px;padding:5px 10px;border-radius:10px;border:2px solid transparent;background:var(--surface)}
+.k-strip>div.me{border-color:var(--accent)}
+.k-strip span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem}
+.k-strip .sc-dot{margin-right:5px}
+.k-strip b{display:block;font-family:var(--display);font-weight:800;font-size:1.3rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.k-rounds{display:block;font-weight:400;color:var(--muted)}
 .wrap.k-wide{max-width:1240px}
 .k-tab{border-collapse:separate;border-spacing:0;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:14px;font-variant-numeric:tabular-nums}
 .k-tab th,.k-tab td{padding:4px 10px;border-top:1px solid var(--line);text-align:center;white-space:nowrap}
@@ -681,7 +689,7 @@ function normCat(c) {
 function normQuiz(q) {
   if (!q) return null;
   return { id: q.id, title: String(q.title ?? ""), subtitle: String(q.subtitle ?? ""), revealMode: q.revealMode === "category" ? "category" : "each",
-    pointsPerCat: num(q.pointsPerCat) || 10, createdAt: Number(q.createdAt) || 0,
+    pointsPerCat: num(q.pointsPerCat) || 10, area: q.area === "games" ? "games" : "quiz", createdAt: Number(q.createdAt) || 0,
     teams: (Array.isArray(q.teams) ? q.teams : []).filter(t => t && t.id).map(t => Object.assign({ id: String(t.id), name: String(t.name ?? ""), color: String(t.color || COLORS[0]) }, Array.isArray(t.m) ? { m: t.m.map(String) } : null, t.j ? { j: String(t.j) } : null)), lot: normLot(q.lot),
     scores: (q.scores && typeof q.scores === "object" && !Array.isArray(q.scores)) ? clone(q.scores) : {},
     marks: normMarks(q.marks), auto: normMarks(q.auto), done: normMarks(q.done), autoCheck: q.autoCheck !== false, join: typeof q.join === "boolean" ? q.join : null, songLinks: q.songLinks === true, bar: q.bar === true, solo: q.solo === true, draws: normDraws(q.draws), results: normResults(q.results), picks: normResults(q.picks), brackets: normBrackets(q.brackets), league: normLeague(q.league), tiebreak: normTiebreak(q.tiebreak), guesses: normGuesses(q.guesses),
@@ -1281,18 +1289,19 @@ function topBar(backLabel, onBack, right) {
 /* ---------- Home ---------- */
 const areaSwitch = () => h("div", { class: "seg area-seg", role: "group", "aria-label": "Bereich" }, [["quiz", "Quiz"], ["games", "Spiele"]].map(([v, l]) =>
   h("button", { "aria-pressed": home.area === v ? "true" : "false", onclick: () => { home.area = v; render(); window.scrollTo(0, 0); } }, l)));
-function renderHome() {
-  if (home.area === "games") { renderGames(); return; }
-  const listArea = [];
-  if (!home.loaded) listArea.push(h("p", { class: "muted" }, home.slow ? "Deine Quizze lassen sich gerade nicht laden. Prüfe die Internetverbindung, es wird weiter versucht." : "Quizze werden geladen …"));
-  else if (!home.quizzes.length) listArea.push(h("div", { class: "empty gap-s" },
-    h("p", { class: "h2" }, "Noch kein Quiz angelegt"),
-    h("p", { class: "muted" }, "Starte mit einem Quiz für den nächsten Familien- oder Freundesabend.")));
-  else listArea.push(h("ul", { class: "quiz-list" }, home.quizzes.map(q => h("li", null,
+const quizListEl = list => h("ul", { class: "quiz-list" }, list.map(q => h("li", null,
     h("button", { class: "quiz-item", onclick: () => openQuiz(q.id) },
       h("span", { class: "quiz-mark", "aria-hidden": "true" }, [0, 1, 2, 3].map(i => h("i", { style: "background:" + COLORS[(hashStr(q.id) + i) % COLORS.length] }))),
       h("span", null, h("span", { class: "t", style: "display:block" }, q.title || "Ohne Titel"),
-        h("span", { class: "s" }, q.subtitle || ("Angelegt am " + new Date(q.createdAt || Date.now()).toLocaleDateString("de-DE")))))))));
+        h("span", { class: "s" }, q.subtitle || ("Angelegt am " + new Date(q.createdAt || Date.now()).toLocaleDateString("de-DE"))))))));
+function renderHome() {
+  if (home.area === "games") { renderGames(); return; }
+  const listArea = [], quizzes = home.quizzes.filter(q => q.area !== "games");
+  if (!home.loaded) listArea.push(h("p", { class: "muted" }, home.slow ? "Deine Quizze lassen sich gerade nicht laden. Prüfe die Internetverbindung, es wird weiter versucht." : "Quizze werden geladen …"));
+  else if (!quizzes.length) listArea.push(h("div", { class: "empty gap-s" },
+    h("p", { class: "h2" }, "Noch kein Quiz angelegt"),
+    h("p", { class: "muted" }, "Starte mit einem Quiz für den nächsten Familien- oder Freundesabend.")));
+  else listArea.push(quizListEl(quizzes));
 
   let form;
   if (home.creating) {
@@ -1383,6 +1392,8 @@ function kSum(s) {
   const add = l => l.reduce((n, f) => n + (kPts(f, s[f.k]) || 0), 0), up = add(K_UP), low = add(K_LOW), bonus = up >= 63 ? 35 : 0, extra = 100 * (s.x || 0);
   return { up, bonus, low, extra, sum: up + bonus + low + extra, filled: K_ALL.filter(f => s[f.k] != null).length };
 }
+/* r: points of the earlier rounds of this game, 0 for those who joined later. Only the host's app writes it. */
+const kPast = s => (Array.isArray(s.r) ? s.r : []).map(Number);
 const kExtra = s => (s.x || 0) > 0 || K_ALL.some(f => s[f.k] === "k");
 const DOTS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const dieIcon = n => h("span", { style: "display:inline-flex", "aria-hidden": "true", html: '<svg viewBox="0 0 28 28"><rect x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>'
@@ -1399,6 +1410,8 @@ function enterRoom(id, host) {
     if (game !== me) return;
     me.live = d; me.loaded = true; clearTimeout(me.timer);
     const ids = new Set(d ? d.players.map(p => p.id) : []);
+    /* what was not sent before the next round began belongs to the old sheet */
+    for (const p of d ? d.players : []) { const e = entryOf(p.id), n = kPast(p.s || {}).length; if (e.round != null && e.round !== n) { e.pend = {}; e.failed = false; closePick(); if (p.id === d.me) keepPending(); } e.round = n; }
     for (const pid of [...me.entries.keys()]) if (d && !ids.has(pid)) me.entries.delete(pid);
     if (me.edit && !ids.has(me.edit)) me.edit = null;
     if (!host && d && ids.has(d.me)) { me.was = true; me.msg = ""; }
@@ -1429,7 +1442,7 @@ function sheetOf(p, live) {
 function keepPending() {
   if (!game || game.host) return;
   const e = game.live && game.entries.get(game.live.me);
-  try { if (e && Object.keys(e.pend).length) localStorage.setItem(pendKey(game.id), JSON.stringify(e.pend)); else localStorage.removeItem(pendKey(game.id)); } catch (x) {}
+  try { if (e && Object.keys(e.pend).length) localStorage.setItem(pendKey(game.id), JSON.stringify({ round: e.round, pend: e.pend })); else localStorage.removeItem(pendKey(game.id)); } catch (x) {}
 }
 function enterValue(pid, changes) {
   Object.assign(entryOf(pid).pend, changes); keepPending(); render(); pushEntry(pid);
@@ -1487,7 +1500,7 @@ function pickExtra(pid, rule, s) {
 }
 /* The sheet of one player. Without canEdit it is only shown. */
 function boardEl(pid, s, rule, canEdit) {
-  const t = kSum(s);
+  const t = kSum(s), past = kPast(s);
   const row = f => {
     const v = s[f.k], p = kPts(f, v);
     const how = v == null ? (f.fix ? f.fix + " Punkte" : f.die ? "Anzahl" : "Augensumme") : v === "k" ? "★ weiterer Kniffel" : v === 0 ? "gestrichen" : f.die ? v + " × " + f.die : f.fix ? "✓" : "";
@@ -1502,18 +1515,24 @@ function boardEl(pid, s, rule, canEdit) {
     h("h2", null, "Unterer Teil"), K_LOW.map(row),
     rule === "bonus" && (s.kn === 1 || t.extra) ? sum("Weitere Kniffel", (s.x || 0) + " × 100", t.extra) : null,
     canEdit && s.kn === 1 ? h("div", { class: "k-more" }, h("button", { class: "btn", onclick: () => pickExtra(pid, rule, s) }, rule === "bonus" ? (t.extra ? "Weitere Kniffel ändern" : "Noch ein Kniffel: 100 Extrapunkte") : "Noch ein Kniffel" + (jokers ? " (bisher " + jokers + ")" : "") + ": Feld mit Höchstpunktzahl füllen")) : null,
-    sum("Unten gesamt", "", t.low + t.extra), sum("Gesamt", t.filled + " von 13 Feldern", t.sum, "k-total"));
+    sum("Unten gesamt", "", t.low + t.extra), sum(past.length ? "Runde " + (past.length + 1) : "Gesamt", t.filled + " von 13 Feldern", t.sum, "k-total"),
+    past.length ? [past.map((x, i) => sum("Runde " + (i + 1), "", x)), sum("Alle Runden", "", past.reduce((a, b) => a + b, t.sum), "k-total")] : null);
 }
 /* Players with sheet, points and place. The colour follows the order of joining. */
 function gamePlayers(phase) {
   const live = game.live; if (!live) return [];
-  const list = live.players.map((p, i) => { const s = sheetOf(p, { phase }); return { id: p.id, name: String(p.n || "Mitspieler"), color: COLORS[i % COLORS.length], s, t: kSum(s) }; });
-  list.forEach(p => { p.place = 1 + list.filter(o => o.t.sum > p.t.sum).length; });
+  const list = live.players.map((p, i) => { const s = sheetOf(p, { phase }); return { id: p.id, name: String(p.n || "Mitspieler"), color: COLORS[i % COLORS.length], s, t: kSum(s), past: kPast(s) }; });
+  list.forEach(p => { p.total = p.past.reduce((a, b) => a + b, p.t.sum); });
+  list.forEach(p => { p.place = 1 + list.filter(o => o.total > p.total).length; });
   return list;
 }
+const roundOf = list => 1 + Math.max(0, ...list.map(p => p.past.length));
 const byPlace = list => list.slice().sort((a, b) => a.place - b.place);
-const rankEl = (list, me) => h("ol", { class: "pl-rank" }, byPlace(list).map(p => h("li", { class: p.id === me ? "me" : null }, h("span", null, p.place + "."), h("i", { class: "sc-dot", style: "background:" + p.color }), h("span", null, p.name), h("b", null, ptsLabel(p.t.sum)))));
-const winnerText = list => { const w = list.filter(p => p.place === 1).map(p => p.name); return w.join(", ").replace(/, ([^,]*)$/, " und $1") + (w.length > 1 ? " gewinnen" : " gewinnt"); };
+const rankEl = (list, me) => h("ol", { class: "pl-rank" }, byPlace(list).map(p => h("li", { class: p.id === me ? "me" : null }, h("span", null, p.place + "."), h("i", { class: "sc-dot", style: "background:" + p.color }), h("span", null, p.name, p.past.length ? h("small", { class: "k-rounds" }, p.past.concat(p.t.sum).map((x, i) => "R" + (i + 1) + ": " + x).join(", ")) : null), h("b", null, ptsLabel(p.total)))));
+const winnerText = list => { const w = list.filter(p => p.place === 1).map(p => p.name); const n = roundOf(list), many = w.length > 1, who = w.join(", ").replace(/, ([^,]*)$/, " und $1");
+  return n > 1 ? "Nach " + n + " Runden " + (many ? "liegen " : "liegt ") + who + " vorn" : who + (many ? " gewinnen" : " gewinnt"); };
+/* The points of all players at a glance, stays visible above the sheet */
+const stripEl = (list, me) => h("div", { class: "k-strip", role: "group", "aria-label": "Gesamtpunkte" }, byPlace(list).map(p => h("div", { class: p.id === me ? "me" : null }, h("span", null, h("i", { class: "sc-dot", style: "background:" + p.color }), p.name), h("b", null, p.total))));
 
 /* ---- Host: list of games ---- */
 const PHASES = { lobby: "Anmeldung offen", running: "läuft", ended: "beendet" };
@@ -1529,6 +1548,7 @@ function newGame(rule) {
 function openGame(id) { leaveQuiz(); leaveGame(); home.area = "games"; view = { name: "game", id }; enterRoom(id, true); render(); window.scrollTo(0, 0); }
 function renderGames() {
   const list = home.games.filter(g => g.kind === "kniffel").sort((a, b) => b.createdAt - a.createdAt);
+  const olympics = home.quizzes.filter(q => q.area === "games");
   const when = g => new Date(g.createdAt || Date.now()).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
   const best = g => { const r = g.phase === "ended" && Array.isArray(g.result) ? g.result : []; return r.length ? r.filter(x => x.pts === r[0].pts).map(x => x.n).join(", ") + " (" + ptsLabel(r[0].pts) + ")" : ""; };
   $("#app").replaceChildren(topBar(null), h("main", { class: "wrap stack" }, areaSwitch(),
@@ -1536,11 +1556,13 @@ function renderGames() {
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Kniffel"),
       h("p", { class: "muted" }, "Ihr würfelt am Tisch. Jeder scannt den QR-Code und führt seinen Block auf dem Handy, die App rechnet."),
       h("button", { class: "btn btn-primary btn-big", onclick: () => newGame() }, icon("plus"), "Neue Partie")),
+    olympics.length ? [h("h2", { class: "h2", style: "margin:28px 0 12px" }, "Olympiaden"), quizListEl(olympics)] : null,
+    h("h2", { class: "h2", style: "margin:28px 0 12px" }, "Kniffelpartien"),
     home.gamesState === "error" ? h("p", { class: "banner" }, "Die Partien lassen sich gerade nicht laden. Lade die Seite neu.")
       : home.gamesState === "loading" && !list.length ? h("p", { class: "muted" }, "Partien werden geladen …")
       : !list.length ? h("p", { class: "muted" }, "Noch keine Partie gespielt.")
-      : [h("h2", { class: "h2", style: "margin-top:28px" }, "Deine Partien"), h("ul", { class: "quiz-list" }, list.map(g => h("li", null, h("button", { class: "quiz-item", onclick: () => openGame(g.id) },
-        h("span", null, h("span", { class: "t", style: "display:block" }, "Kniffel, " + when(g)), h("span", { class: "s" }, (PHASES[g.phase] || "") + (best(g) ? ", Sieg: " + best(g) : "")))))))]));
+      : h("ul", { class: "quiz-list" }, list.map(g => h("li", null, h("button", { class: "quiz-item", onclick: () => openGame(g.id) },
+        h("span", null, h("span", { class: "t", style: "display:block" }, "Kniffel, " + when(g)), h("span", { class: "s" }, (PHASES[g.phase] || "") + (best(g) ? ", Sieg: " + best(g) : "")))))))));
 }
 
 /* ---- Host: one game ---- */
@@ -1549,11 +1571,13 @@ function gameTable(list) {
   const cell = (f, p) => { const v = p.s[f.k], x = kPts(f, v); return h("td", { class: v === 0 ? "k-x" : null }, v == null ? "" : v === 0 ? "–" : (v === "k" ? "★ " : "") + x); };
   const row = f => h("tr", null, h("th", { scope: "row" }, f.name), list.map(p => cell(f, p)));
   const sum = (name, get) => h("tr", { class: "k-s" }, h("th", { scope: "row" }, name), list.map(p => h("td", null, get(p.t))));
+  const rounds = roundOf(list), past = Array.from({ length: rounds - 1 }, (_, i) => i);
   return h("div", { class: "scroll" }, h("table", { class: "k-tab" },
-    h("thead", null, h("tr", null, h("th", { scope: "col" }, "Kniffel"), list.map(p => h("th", { scope: "col" }, h("button", { class: "k-who", title: "Block von " + p.name + " öffnen", onclick: () => { game.edit = p.id; render(); window.scrollTo(0, 0); } },
+    h("thead", null, h("tr", null, h("th", { scope: "col" }, rounds > 1 ? "Runde " + rounds : "Kniffel"), list.map(p => h("th", { scope: "col" }, h("button", { class: "k-who", title: "Block von " + p.name + " öffnen", onclick: () => { game.edit = p.id; render(); window.scrollTo(0, 0); } },
       h("i", { class: "sc-dot", style: "background:" + p.color }), " " + p.name, h("small", null, "Platz " + p.place)))))),
-    h("tbody", null, K_UP.map(row), sum("Bonus ab 63", t => t.bonus || ""), K_LOW.map(row), list.some(p => p.t.extra) ? sum("Weitere Kniffel", t => t.extra || "") : null),
-    h("tfoot", null, h("tr", null, h("th", { scope: "row" }, "Gesamt"), list.map(p => h("td", null, p.t.sum))))));
+    h("tbody", null, K_UP.map(row), sum("Bonus ab 63", t => t.bonus || ""), K_LOW.map(row), list.some(p => p.t.extra) ? sum("Weitere Kniffel", t => t.extra || "") : null,
+      rounds > 1 ? [sum("Runde " + rounds, t => t.sum), past.map(i => h("tr", { class: "k-s" }, h("th", { scope: "row" }, "Runde " + (i + 1)), list.map(p => h("td", null, p.past[i] || 0))))] : null),
+    h("tfoot", null, h("tr", null, h("th", { scope: "row" }, rounds > 1 ? "Alle Runden" : "Gesamt"), list.map(p => h("td", null, p.total))))));
 }
 function joinBox(g) {
   const url = gameUrl(g.id), copy = async () => { try { await navigator.clipboard.writeText(url); toast("Link kopiert."); } catch (e) { toast("Kopieren ging nicht. Halte den Link gedrückt, um ihn zu kopieren."); } };
@@ -1601,18 +1625,36 @@ function renderGameHost() {
       h("div", null, del)));
     return;
   }
-  const open = list.reduce((n, p) => n + 13 - p.t.filled, 0), ended = g.phase === "ended";
-  const finish = () => set({ phase: "ended", result: byPlace(list).map(p => ({ n: p.name, pts: p.t.sum })) });
+  const open = list.reduce((n, p) => n + 13 - p.t.filled, 0), ended = g.phase === "ended", round = roundOf(list);
+  const finish = () => set({ phase: "ended", result: byPlace(list).map(p => ({ n: p.name, pts: p.total })) });
   const next = () => { const old = g, n = newGame(old.rule); saveGame(Object.assign({}, old, { next: n.id }), () => tellOld(old.id)); };
   app.replaceChildren(topBar("Alle Spiele", goHome, h("button", { class: "btn btn-ghost", onclick: toggleFs }, icon("full"), "Vollbild")), h("main", { class: "wrap k-wide stack" },
     ended && list.length ? h("h1", { class: "h1" }, winnerText(list) + "!") : null, late,
     !game.loaded ? h("p", { class: "muted" }, game.slow ? "Die Blöcke lassen sich gerade nicht laden. Prüfe die Internetverbindung." : "Blöcke werden geladen …") : list.length ? gameTable(list) : h("p", { class: "muted" }, "Es ist niemand mehr dabei."),
-    h("p", { class: "note" }, (K_RULES[g.rule] || "") + ". " + (ended ? "Tipp auf einen Namen, um den Block zu sehen." : "Tipp auf einen Namen, um für jemanden einzutragen.")),
+    h("p", { class: "note" }, (K_RULES[g.rule] || "") + ". " + (ended ? "In der nächsten Runde bekommen alle einen leeren Block, die Punkte werden zur Gesamtsumme addiert. Tipp auf einen Namen, um den Block zu sehen." : "Tipp auf einen Namen, um für jemanden einzutragen.")),
     ended ? h("div", { class: "row" },
-      g.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => openGame(g.next) }, "Zur nächsten Partie") : h("button", { class: "btn btn-primary btn-big", onclick: next }, icon("plus"), "Nächste Partie"),
-      h("button", { class: "btn", onclick: () => set({ phase: "running", result: null }) }, "Nochmal öffnen"), del)
-      : [h("div", { class: "row" }, open && list.length ? twice("end", "Partie beenden", "Noch " + (open === 1 ? "1 Feld" : open + " Felder") + " leer. Trotzdem beenden?", "", finish) : h("button", { class: "btn btn-primary btn-big", onclick: finish }, "Partie beenden")),
+      list.length ? h("button", { class: "btn btn-primary btn-big", disabled: game.turning ? "" : null, onclick: () => nextRound(g, round) }, icon("play"), game.turning ? "Moment …" : "Runde " + (round + 1) + " starten") : null,
+      h("button", { class: "btn", onclick: () => set({ phase: "running", result: null }) }, "Runde " + round + " nochmal öffnen"),
+      g.next ? h("button", { class: "btn", onclick: () => openGame(g.next) }, "Zur neuen Partie") : h("button", { class: "btn", onclick: next }, icon("plus"), "Neue Partie bei 0"), del)
+      : [h("div", { class: "row" }, open && list.length ? twice("end", round > 1 ? "Runde " + round + " beenden" : "Runde beenden", "Noch " + (open === 1 ? "1 Feld" : open + " Felder") + " leer. Trotzdem beenden?", "", finish) : h("button", { class: "btn btn-primary btn-big", onclick: finish }, round > 1 ? "Runde " + round + " beenden" : "Runde beenden")),
         h("h2", { class: "h2", style: "margin-top:28px" }, "Dazukommen"), joinBox(g), h("div", null, del)]));
+}
+/* Everyone keeps the place in the game: the points of this round move to r, the sheet is emptied.
+   Whoever was already moved is skipped, so it can be repeated after a lost connection. */
+async function nextRound(g, round) {
+  const me = game; if (me.turning) return;
+  me.turning = true; render();
+  try {
+    for (const p of await readOnce("games/" + g.id + "/players")) {
+      const s = p.data.s || {}, r = kPast(s); if (r.length >= round) continue;
+      while (r.length < round - 1) r.push(0);
+      r.push(kSum(s).sum); await store.setGamePlayer(g.id, p.id, Object.assign({}, p.data, { s: { r } }));
+    }
+    const now = home.games.find(x => x.id === g.id) || g;
+    if (game === me) game.ask = null;
+    saveGame(Object.assign({}, now, { phase: "running", result: null }));
+  } catch (e) { writeError(e); }
+  me.turning = false; if (game === me) { me.watch.refresh(); render(); }
 }
 /* The phones are still in the room of the finished game: tell them once that there is a next one */
 function tellOld(id) {
@@ -1627,7 +1669,7 @@ function openGamePlay(id) {
   try { me.name = localStorage.getItem(LS_NAME) || ""; } catch (e) {}
   const first = () => { if (game !== me) return; if (!me.live) { setTimeout(first, 100); return; }
     let p = null; try { p = JSON.parse(localStorage.getItem(pendKey(id)) || "null"); } catch (e) {}
-    if (p && typeof p === "object" && me.live.players.some(x => x.id === me.live.me)) { const e = entryOf(me.live.me); e.pend = Object.assign(p, e.pend); softRender(); pushEntry(me.live.me); } };
+    if (p && p.pend && me.live.players.some(x => x.id === me.live.me) && p.round === entryOf(me.live.me).round) { const e = entryOf(me.live.me); e.pend = Object.assign(p.pend, e.pend); softRender(); pushEntry(me.live.me); } };
   first(); render();
   cloud.account.state().then(s => { if (game === me && s === "host") { me.isHost = true; softRender(); } }, () => {});
 }
@@ -1652,7 +1694,7 @@ function renderGamePlay() {
     app.replaceChildren(topBar(null, null, host), main); return;
   }
   const list = gamePlayers(live.phase), me = list.find(p => p.id === live.me);
-  const nextBtn = live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => { location.hash = "kniffel-" + live.next; } }, "Zur nächsten Partie") : null;
+  const nextBtn = live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => { location.hash = "kniffel-" + live.next; } }, "Zur neuen Partie") : null;
   if (!me || game.rename) {
     if (live.phase === "ended") main.append(h("h1", { class: "h1" }, "Diese Partie ist beendet"), nextBtn || "", h("section", { class: "card" }, rankEl(list)));
     else main.append(h("p", { class: "muted" }, "Kniffel"), h("h1", { class: "h1" }, "Wie heißt du?"), game.msg ? h("p", { class: "banner", role: "status" }, game.msg) : "",
@@ -1668,12 +1710,15 @@ function renderGamePlay() {
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Mitspieler"), h("ul", { class: "team-list" }, list.map(p => h("li", { class: "team-row" }, h("i", { class: "team-dot", style: "background:" + p.color }), p.id === me.id ? h("b", null, p.name) : p.name)))),
     h("div", null, h("button", { class: "btn", onclick: () => { game.rename = true; game.name = me.name; render(); } }, "Namen ändern")));
   else {
-    if (live.phase === "ended") main.append(h("h1", { class: "h1" }, me.place === 1 ? "Gewonnen!" : "Platz " + me.place), h("p", { class: "muted" }, winnerText(list) + ". Danke fürs Mitspielen!"), nextBtn || "", h("section", { class: "card" }, rankEl(list, me.id)));
+    if (live.phase === "ended") main.append(h("h1", { class: "h1" }, me.place === 1 ? (roundOf(list) > 1 ? "Platz 1" : "Gewonnen!") : "Platz " + me.place), h("p", { class: "muted" }, winnerText(list) + ". Startet noch eine Runde, erscheint hier dein neuer Block."), nextBtn || "", h("section", { class: "card" }, rankEl(list, me.id)));
     else if (e && e.failed && Object.keys(e.pend).length) main.append(h("p", { class: "banner", role: "status" }, "Gerade keine Verbindung. Deine Einträge sind auf dem Handy gespeichert und werden übertragen, sobald sie wieder da ist."));
+    if (on) main.append(stripEl(list, me.id));
     main.append(boardEl(me.id, me.s, live.rule, on));
     if (on) main.append(rule, h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Zwischenstand"), rankEl(list, me.id)));
   }
+  const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
   app.replaceChildren(topBar(null, null, pill), main);
+  if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
 }
 
 /* ---------- Backup ---------- */
@@ -1776,7 +1821,7 @@ function copyQuiz() {
   const src = clone(cur.quiz), cats = clone(sortedCats());
   runCopy(async (files, onFail) => {
     const id = uid(), q = normQuiz({ id, title: (src.title || "Ohne Titel") + " (Kopie)", subtitle: src.subtitle, revealMode: src.revealMode, pointsPerCat: src.pointsPerCat, createdAt: Date.now(),
-      autoCheck: src.autoCheck, songLinks: src.songLinks, bar: src.bar, solo: src.solo, placePts: src.placePts, tiebreak: src.tiebreak });
+      autoCheck: src.autoCheck, songLinks: src.songLinks, bar: src.bar, solo: src.solo, placePts: src.placePts, tiebreak: src.tiebreak, area: src.area });
     const list = []; for (const c of cats) list.push(await copyOfCat(c, files));
     onFail(() => cloud.db.doc("quizzes/" + id).delete());
     await cloud.db.doc("quizzes/" + id).set(bodyOf(q));
@@ -1816,8 +1861,8 @@ function copyPanel(cat) {
 function renderQuiz() {
   const app = $("#app");
   const q = cur.quiz;
-  if (!cur.loadedQuiz) { app.replaceChildren(topBar("Alle Quizze", goHome), h("main", { class: "wrap" }, h("p", { class: "muted" }, cur.slow ? "Das Quiz lässt sich gerade nicht laden. Prüfe die Internetverbindung." : "Quiz wird geladen …"))); return; }
-  if (!q) { app.replaceChildren(topBar("Alle Quizze", goHome), h("main", { class: "wrap stack" }, h("p", { class: "h2" }, "Dieses Quiz gibt es nicht mehr."), h("button", { class: "btn", onclick: goHome }, "Zu allen Quizzen"))); return; }
+  if (!cur.loadedQuiz) { app.replaceChildren(topBar(home.area === "games" ? "Alle Spiele" : "Alle Quizze", goHome), h("main", { class: "wrap" }, h("p", { class: "muted" }, cur.slow ? "Das Quiz lässt sich gerade nicht laden. Prüfe die Internetverbindung." : "Quiz wird geladen …"))); return; }
+  if (!q) { app.replaceChildren(topBar(home.area === "games" ? "Alle Spiele" : "Alle Quizze", goHome), h("main", { class: "wrap stack" }, h("p", { class: "h2" }, "Dieses Quiz gibt es nicht mehr."), h("button", { class: "btn", onclick: goHome }, "Zu allen Quizzen"))); return; }
 
   const cats = sortedCats(), target = q.pointsPerCat || 10;
   const games = cats.filter(isGame), quizCats = cats.filter(c => !isGame(c)), minutes = games.reduce((s, c) => s + c.minutes, 0);
@@ -1848,13 +1893,14 @@ function renderQuiz() {
   })) : h("div", { class: "empty gap-s" }, h("p", { class: "h2" }, "Noch keine Kategorien"), h("p", { class: "muted" }, "Leg eine Kategorie an oder füge vorbereitete Fragen als Text ein."));
 
   const panel = quizPanel(cats);
-  app.replaceChildren(topBar("Alle Quizze", goHome,
+  app.replaceChildren(topBar(home.area === "games" ? "Alle Spiele" : "Alle Quizze", goHome,
       h("button", { class: "btn btn-primary", disabled: cats.some(catReady) ? null : "", onclick: startPresent }, icon("play"), "Präsentieren")),
     h("main", { class: "wrap stack" },
       title,
       h("div", { class: "grid2" }, h("label", { class: "field" }, h("span", null, "Untertitel"), sub),
         h("label", { class: "field" }, h("span", null, "Punkte pro Kategorie"), ppc)),
       h("label", { class: "field" }, h("span", null, "Auflösung"), reveal),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: q.area === "games", onchange: e => { q.area = home.area = e.target.checked ? "games" : "quiz"; saveQuizSoon(0); render(); } }), h("span", null, "Auf der Startseite unter „Spiele“ zeigen, zum Beispiel eine Olympiade")),
       h("div", { class: "row", style: "justify-content:space-between;margin-top:26px" },
         h("h2", { class: "h2" }, !games.length ? "Kategorien" : quizCats.length ? "Kategorien und Spiele" : "Spiele"), h("span", { class: "muted" }, summary)),
       list,
