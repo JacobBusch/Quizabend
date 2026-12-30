@@ -8,6 +8,8 @@ Ebenso Wizard: Gespielt wird mit den echten Karten, Ansagen und Stiche kommen vo
 
 Und Phase 10: Auch hier liegen die echten Karten auf dem Tisch. Am Ende jeder Runde tippt jeder auf dem Handy ein, ob die Phase geschafft ist und welche Karten übrig sind. Die App zählt die Punkte, weiß, wer welche Phase als Nächstes braucht, und erkennt das Ende samt Stechen.
 
+Und Doppelkopf, zu viert bis zu sechst: Nach jedem Spiel trägt einer für alle ein, wer Re war, die Augen, Ansagen und Sonderpunkte. Die App rechnet nach den Turnierregeln des Deutschen Doppelkopf-Verbands ab, auch Soli. Verdoppeln, Karlchen fangen, Bockrunden und Geld lassen sich vor dem Start einschalten.
+
 Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quizze, Antworten und Bilder liegen in einem Supabase-Projekt, nicht in diesem Repository.
 
 | Datei | Inhalt |
@@ -28,7 +30,7 @@ Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quiz
 
 ## Wer darf was
 
-Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, sich mit einem Namen anmelden, solange der Spielleiter das erlaubt (`join_quiz`), und Antworten abgeben (`submit_answers`). Bei einer Kniffelpartie lesen sie die Blöcke aller Mitspieler (`get_game`), melden sich an (`join_game`) und schreiben nur in den eigenen Block (`enter_game`), bei Wizard nur eigene Ansagen und Stiche sowie die Bombe (`wizard_move`), bei Phase 10 nur die eigenen Restkarten (`phase10_move`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
+Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, sich mit einem Namen anmelden, solange der Spielleiter das erlaubt (`join_quiz`), und Antworten abgeben (`submit_answers`). Bei einer Kniffelpartie lesen sie die Blöcke aller Mitspieler (`get_game`), melden sich an (`join_game`) und schreiben nur in den eigenen Block (`enter_game`), bei Wizard nur eigene Ansagen und Stiche sowie die Bombe (`wizard_move`), bei Phase 10 nur die eigenen Restkarten (`phase10_move`), bei Doppelkopf das Ergebnis des laufenden Spiels für alle (`doko_move`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
 
 ## Gut zu wissen
 

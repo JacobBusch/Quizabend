@@ -188,13 +188,13 @@ create policy "Spielleiter verwaltet Bilder" on storage.objects for all to authe
   with check (bucket_id = 'bilder' and (select public.is_host()));
 
 -- ---------------------------------------------------------------------------
--- Spiele (Kniffel, Wizard und Phase 10). Unabhängig von den Quizzen.
---   games         eine Partie. data: kind ('kniffel' | 'wizard' | 'phase10'),
+-- Spiele (Kniffel, Wizard, Phase 10 und Doppelkopf). Unabhängig von den Quizzen.
+--   games         eine Partie. data: kind ('kniffel' | 'wizard' | 'phase10' | 'doko'),
 --                 rule (Kniffel: 'bonus' | 'max', Wizard: 'pm1' | 'frei', Phase 10: 'orig' | 'ten'),
---                 phase ('lobby' | 'running' | 'ended'), createdAt, result (Endstand), next (ID der Folgepartie), w (nur Wizard und Phase 10, siehe unten)
+--                 phase ('lobby' | 'running' | 'ended'), createdAt, result (Endstand), next (ID der Folgepartie), w (alle außer Kniffel, siehe unten)
 --   game_players  ein Block je Mitspieler. data: n (Name), at (Anmeldung), s (Einträge)
 --                 s.r enthält die Punkte früherer Runden, die schreibt nur die App des Spielleiters
--- Handys rufen nur get_game, join_game, enter_game, wizard_move und phase10_move auf und schreiben ausschließlich eigene Einträge.
+-- Handys rufen nur get_game, join_game, enter_game, wizard_move, phase10_move und doko_move auf und schreiben ausschließlich eigene Einträge.
 -- ---------------------------------------------------------------------------
 create table if not exists public.games (
   id text primary key check (id ~ '^[A-Za-z0-9_-]{1,40}$'),
@@ -560,6 +560,128 @@ begin
   update public.games set data = g where id = p_game;
   return public.get_game(p_game, p_device);
 end $$;
+
+-- Doppelkopf. Der ganze Spielstand steht in games.data.w und wird nur hier geändert:
+--   order   Mitspieler im Uhrzeigersinn, first: Platz des ersten Gebers (ab 0), names: Namen beim Start,
+--           len: Zahl der Spiele oder 0 für offenes Ende
+--   opt     Hausregeln: neun (mit Neunen), dbl (Re und Kontra verdoppeln), fang (Karlchen fangen zählt), bock (Bockrunden), cent (Cent je Punkt, 0 ohne Geld)
+--   rounds  je Spiel e, sobald es eingetragen ist: { re: [ein oder zwei Mitspieler], solo (nur wenn einer allein spielt), a: Augen der Re-Partei,
+--           n: 're' | 'ko' ohne Stich, s: [Ansage Re, Ansage Kontra] mit 0 nichts, 1 Re/Kontra, 2 keine 90, 3 keine 60, 4 keine 30, 5 schwarz,
+--           f, d, k, c: [Re, Kontra] gefangene Füchse, Doppelköpfe, Karlchen im letzten Stich, gefangene Karlchen, b: löst eine Bockrunde aus, by: wer eingetragen hat }
+--           Die Punkte rechnet die App daraus aus.
+-- Zu fünft setzt der Geber aus, zu sechst auch, wer ihm gegenübersitzt.
+-- p_move: { t, r, e, ch }. t ist enter (e null leert den Eintrag, ch: einen vorhandenen ändern), next, nur für den Spielleiter auch start, end, reopen.
+-- Antwort wie bei wizard_move.
+create or replace function public.doko_table(p_w jsonb, p_r integer) returns text[]
+language sql immutable set search_path = '' as $$
+  select array_agg(o.id order by o.i) from (
+    select id, (i - 1 - (p_w ->> 'first')::integer - p_r % n + 2 * n) % n as i, n
+    from jsonb_array_elements_text(p_w -> 'order') with ordinality x(id, i), lateral (select jsonb_array_length(p_w -> 'order') as n) l
+  ) o where o.n = 4 or (o.i <> 0 and (o.n = 5 or o.i <> 3));
+$$;
+
+create or replace function public.doko_entry_ok(p_w jsonb, p_r integer, p_e jsonb) returns boolean
+language plpgsql immutable set search_path = '' as $$
+declare k text; m integer; re text[]; solo boolean; a integer; o jsonb := p_w -> 'opt';
+begin
+  if p_e is null or jsonb_typeof(p_e) <> 'object' or jsonb_typeof(p_e -> 're') is distinct from 'array' or coalesce(p_e ->> 'a', '') !~ '^[0-9]{1,3}$'
+     or coalesce(p_e ->> 's', '') !~ '^\[[0-5], [0-5]\]$' or jsonb_typeof(p_e -> 'b') is distinct from 'boolean' then return false; end if;
+  re := array(select distinct x from jsonb_array_elements_text(p_e -> 're') x);
+  if cardinality(re) <> jsonb_array_length(p_e -> 're') or cardinality(re) not between 1 and 2 or not re <@ public.doko_table(p_w, p_r) then return false; end if;
+  solo := cardinality(re) = 1;
+  if solo and coalesce(p_e ->> 'solo', '') not in ('damen', 'buben', 'ass', 'farbe', 'still') or not solo and p_e ->> 'solo' is not null then return false; end if;
+  a := (p_e ->> 'a')::integer;
+  if a > 240 or coalesce(p_e ->> 'n', 're') not in ('re', 'ko') or (p_e ->> 'n' = 're' and a <> 0) or (p_e ->> 'n' = 'ko' and a <> 240) then return false; end if;
+  -- höchstens zwei Füchse und zwei Karlchen, vier Doppelköpfe, ein letzter Stich. Im Solo gibt es keine Sonderpunkte
+  foreach k in array array['f', 'd', 'k', 'c'] loop
+    if coalesce(p_e ->> k, '') !~ '^\[[0-4], [0-4]\]$' then return false; end if;
+    m := case when solo then 0 when k = 'd' then 4 when k = 'k' then 1 when k = 'c' and not (o ->> 'fang')::boolean then 0 else 2 end;
+    if (p_e #>> array[k, '0'])::integer + (p_e #>> array[k, '1'])::integer > m then return false; end if;
+  end loop;
+  return (o ->> 'bock')::boolean or not (p_e ->> 'b')::boolean;
+end $$;
+
+create or replace function public.doko_move(p_game text, p_device text, p_player text, p_move jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  host boolean := public.is_host();
+  t text := p_move ->> 't';
+  g jsonb; w jsonb; o jsonb; x jsonb;
+  pid text; ps text[]; err text;
+  cnt integer; r integer; last integer;
+begin
+  if p_move is null or jsonb_typeof(p_move) <> 'object' or length(p_move::text) > 2000 or t is null
+     or coalesce(p_move ->> 'r', '0') !~ '^[0-9]{1,3}$' then
+    raise exception 'ungültiger Zug' using errcode = '22023';
+  end if;
+  if not host and (p_player is not null or t in ('start', 'end', 'reopen')) then
+    raise exception 'nur für den Spielleiter' using errcode = '42501';
+  end if;
+  pid := coalesce(p_player, public.game_player_id(p_game, p_device));
+  -- alle Züge einer Partie nacheinander
+  select data into g from public.games where id = p_game and data ->> 'kind' = 'doko' for update;
+  if not found then return null; end if;
+  w := g -> 'w';
+
+  if t = 'start' then
+    if g ->> 'phase' <> 'lobby' then return public.get_game(p_game, p_device) || '{"error":"stale"}'; end if;
+    ps := array(select jsonb_array_elements_text(p_move -> 'order'));
+    cnt := cardinality(ps);
+    o := p_move -> 'opt';
+    if cnt not between 4 and 6 or cnt <> (select count(*) from public.game_players p where p.game_id = p_game and p.id = any (ps))
+       or coalesce(p_move ->> 'first', '') !~ '^[0-9]$' or (p_move ->> 'first')::integer >= cnt
+       or coalesce(p_move ->> 'len', '') !~ '^[0-9]{1,2}$' or coalesce(o ->> 'cent', '') !~ '^[0-9]{1,3}$'
+       or exists (select 1 from unnest(array['neun', 'dbl', 'fang', 'bock']) k where jsonb_typeof(o -> k) is distinct from 'boolean') then
+      raise exception 'ungültiger Start' using errcode = '22023';
+    end if;
+    g := g || jsonb_build_object('phase', 'running', 'w', jsonb_build_object(
+      'order', to_jsonb(ps), 'first', (p_move ->> 'first')::integer, 'len', (p_move ->> 'len')::integer, 'rounds', '[{}]'::jsonb,
+      'opt', jsonb_build_object('neun', o -> 'neun', 'dbl', o -> 'dbl', 'fang', o -> 'fang', 'bock', o -> 'bock', 'cent', (o ->> 'cent')::integer),
+      'names', (select jsonb_object_agg(p.id, p.data ->> 'n') from public.game_players p where p.game_id = p_game and p.id = any (ps))));
+  elsif t = 'reopen' then
+    if g ->> 'phase' <> 'ended' then return public.get_game(p_game, p_device) || '{"error":"stale"}'; end if;
+    g := g || '{"phase":"running"}';
+  else
+    if g ->> 'phase' <> 'running' then return public.get_game(p_game, p_device) || '{"error":"stale"}'; end if;
+    ps := array(select jsonb_array_elements_text(w -> 'order'));
+    cnt := cardinality(ps);
+    r := (p_move ->> 'r')::integer;
+    last := jsonb_array_length(w -> 'rounds') - 1;
+    if t <> 'end' and (r is null or r > last or (r < last and not (host and t = 'enter'))) then
+      return public.get_game(p_game, p_device) || '{"error":"stale"}';
+    end if;
+    if not host and pid <> all (ps) then raise exception 'spielt nicht mit' using errcode = '22023'; end if;
+    x := nullif(p_move -> 'e', 'null');
+
+    if t = 'end' then
+      g := g || '{"phase":"ended"}';
+    elsif t = 'enter' then
+      -- einer trägt für alle ein: Wer gleichzeitig dasselbe Spiel einträgt, überschreibt nichts
+      if w -> 'rounds' -> r ? 'e' and not coalesce((p_move ->> 'ch')::boolean, false) then err := 'taken';
+      elsif x is null and r = last then w := jsonb_set(w, array['rounds', r::text], '{}');
+      elsif not public.doko_entry_ok(w, r, x) then raise exception 'ungültiger Eintrag' using errcode = '22023';
+      else
+        w := jsonb_set(w, array['rounds', r::text], jsonb_build_object('e', jsonb_build_object('re', x -> 're', 'solo', x -> 'solo', 'a', (x ->> 'a')::integer, 'n', x -> 'n',
+          's', (x ->> 's')::jsonb, 'f', (x ->> 'f')::jsonb, 'd', (x ->> 'd')::jsonb, 'k', (x ->> 'k')::jsonb, 'c', (x ->> 'c')::jsonb, 'b', x -> 'b', 'by', case when pid = any (ps) then pid end)));
+      end if;
+    elsif t = 'next' then
+      if not w -> 'rounds' -> r ? 'e' then err := 'missing';
+      elsif last + 1 = (w ->> 'len')::integer then g := g || '{"phase":"ended"}';
+      elsif not host and pid <> ps[1 + ((w ->> 'first')::integer + last + 1) % cnt] then err := 'turn';
+      elsif last >= 298 then g := g || '{"phase":"ended"}';
+      else w := jsonb_set(w, '{rounds}', (w -> 'rounds') || '[{}]'::jsonb); end if;
+    else
+      raise exception 'unbekannter Zug' using errcode = '22023';
+    end if;
+    if err is not null then return public.get_game(p_game, p_device) || jsonb_build_object('error', err); end if;
+    g := g || jsonb_build_object('w', w);
+  end if;
+  update public.games set data = g where id = p_game;
+  return public.get_game(p_game, p_device);
+end $$;
+
+revoke execute on function public.doko_table(jsonb, integer), public.doko_entry_ok(jsonb, integer, jsonb), public.doko_move(text, text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.doko_move(text, text, text, jsonb) to anon, authenticated;
 
 do $$
 declare t text;
