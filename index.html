@@ -1376,7 +1376,7 @@ function ideasSection() {
 const K_UP = ["Einer", "Zweier", "Dreier", "Vierer", "Fünfer", "Sechser"].map((name, i) => ({ k: String(i + 1), name, die: i + 1 }));
 const K_LOW = [{ k: "p3", name: "Dreierpasch" }, { k: "p4", name: "Viererpasch" }, { k: "fh", name: "Full House", fix: 25 }, { k: "ks", name: "Kleine Straße", fix: 30 },
   { k: "gs", name: "Große Straße", fix: 40 }, { k: "kn", name: "Kniffel", fix: 50 }, { k: "ch", name: "Chance" }];
-const K_ALL = K_UP.concat(K_LOW), K_RULES = { bonus: "Jeder weitere Kniffel bringt 100 Extrapunkte", max: "Jeder weitere Kniffel bringt die Höchstpunktzahl in einem anderen Feld" };
+const K_ALL = K_UP.concat(K_LOW), K_RULES = { bonus: "Jeder weitere Kniffel bringt 100 Extrapunkte, den fehlenden Wurf holt man am Ende nach", max: "Jeder weitere Kniffel bringt die Höchstpunktzahl in einem anderen Feld" };
 const kMax = f => f.die ? 5 * f.die : f.fix || 30;
 const kPts = (f, v) => v == null ? null : v === "k" ? kMax(f) : f.die ? v * f.die : f.fix ? v * f.fix : v;
 function kSum(s) {
@@ -1476,7 +1476,7 @@ function pickExtra(pid, rule, s) {
   if (rule === "bonus") {
     const x = s.x || 0, put = n => () => { closePick(); enterValue(pid, { x: n }); };
     openPick("Noch ein Kniffel", h("p", null, x ? "Bisher " + (x === 1 ? "ein weiterer" : x + " weitere") + " Kniffel, " + 100 * x + " Extrapunkte." : "Glückwunsch! Dafür gibt es 100 Extrapunkte."),
-      h("p", { class: "muted" }, "Den Wurf trägst du danach noch ganz normal in ein freies Feld ein."),
+      h("p", { class: "muted" }, "Für diesen Wurf füllst du kein Feld aus. Den fehlenden Wurf holst du am Ende nach."),
       x < 12 ? h("button", { class: "btn btn-primary btn-big", onclick: put(x + 1) }, "+100 Punkte eintragen") : null,
       x ? h("button", { class: "btn btn-ghost btn-danger", onclick: put(x - 1) }, "Einen zurücknehmen") : null);
     return;
@@ -1594,7 +1594,7 @@ function renderGameHost() {
         list.length ? h("ul", { class: "team-list" }, list.map(p => h("li", { class: "team-row" }, h("i", { class: "team-dot", style: "background:" + p.color }), h("b", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, p.name),
           h("button", { class: "icon-btn", "aria-label": p.name + " entfernen", onclick: () => removePlayer(g, p) }, icon("trash"))))) : h("p", { class: "muted" }, game.slow && !game.loaded ? "Die Mitspieler lassen sich gerade nicht laden. Prüfe die Internetverbindung." : "Noch niemand. Wer den Code scannt, erscheint hier.")),
       h("fieldset", { class: "card k-rules" }, h("legend", { class: "h2", style: "float:left;width:100%" }, "Was zählt der 2. Kniffel?"),
-        opt("bonus", "100 Extrapunkte", "Für jeden weiteren Kniffel. Den Wurf trägt man zusätzlich in ein freies Feld ein."),
+        opt("bonus", "100 Extrapunkte", "Für jeden weiteren Kniffel. Ein Feld füllt man damit nicht aus, den fehlenden Wurf holt man am Ende nach."),
         opt("max", "Höchstpunktzahl in einem anderen Feld", "Man sucht sich ein freies Feld aus, zum Beispiel Große Straße mit 40 Punkten.")),
       h("button", { class: "btn btn-primary btn-big", disabled: g.rule && list.length ? null : "", onclick: () => set({ phase: "running" }) }, icon("play"), "Partie starten"),
       h("p", { class: "note" }, !list.length ? "Zum Starten muss mindestens eine Person dabei sein." : !g.rule ? "Leg zuerst fest, was der 2. Kniffel zählt." : "Die Regel gilt dann für die ganze Partie. Dazukommen kann man auch später noch."),
