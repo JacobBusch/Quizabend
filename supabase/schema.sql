@@ -188,13 +188,13 @@ create policy "Spielleiter verwaltet Bilder" on storage.objects for all to authe
   with check (bucket_id = 'bilder' and (select public.is_host()));
 
 -- ---------------------------------------------------------------------------
--- Spiele (Kniffel, Wizard, Phase 10 und Doppelkopf). Unabhängig von den Quizzen.
---   games         eine Partie. data: kind ('kniffel' | 'wizard' | 'phase10' | 'doko'),
+-- Spiele (Kniffel, Wizard, Phase 10, Skyjo Action und Doppelkopf). Unabhängig von den Quizzen.
+--   games         eine Partie. data: kind ('kniffel' | 'wizard' | 'phase10' | 'skyjo' | 'doko'),
 --                 rule (Kniffel: 'bonus' | 'max', Wizard: 'pm1' | 'frei', Phase 10: 'orig' | 'ten'),
 --                 phase ('lobby' | 'running' | 'ended'), createdAt, result (Endstand), next (ID der Folgepartie), w (alle außer Kniffel, siehe unten)
 --   game_players  ein Block je Mitspieler. data: n (Name), at (Anmeldung), s (Einträge)
 --                 s.r enthält die Punkte früherer Runden, die schreibt nur die App des Spielleiters
--- Handys rufen nur get_game, join_game, enter_game, wizard_move, phase10_move und doko_move auf und schreiben ausschließlich eigene Einträge.
+-- Handys rufen nur get_game, join_game, enter_game, wizard_move, phase10_move, skyjo_move und doko_move auf und schreiben ausschließlich eigene Einträge.
 -- ---------------------------------------------------------------------------
 create table if not exists public.games (
   id text primary key check (id ~ '^[A-Za-z0-9_-]{1,40}$'),
@@ -560,6 +560,126 @@ begin
   update public.games set data = g where id = p_game;
   return public.get_game(p_game, p_device);
 end $$;
+
+-- Skyjo Action. Der ganze Spielstand steht in games.data.w und wird nur hier geändert:
+--   order   Mitspieler, names: Namen beim Start, len: bei so vielen Punkten endet die Partie (sonst 100)
+--   rounds  je Runde x: wer sie beendet hat (alle Karten offen), e: Mitspieler -> eingetippte Punkte, noch ohne Verdopplung.
+--           Verdoppelt wird für x, wenn die eigenen Punkte über 0 liegen und jemand anderes höchstens gleich viele hat.
+-- p_move: { t, r }. t ist close (p: wer beendet hat, null nimmt es zurück, was: der bisher Eingetragene), enter (n, null leert den Eintrag), next,
+-- nur für den Spielleiter auch start (order, len), end, reopen, edit (x, e). Antwort wie bei wizard_move.
+create or replace function public.skyjo_top(p_w jsonb) returns integer
+language sql immutable set search_path = '' as $$
+  -- höchster Gesamtstand aus allen vollständigen Runden
+  with r as (
+    select x.r ->> 'x' as x, x.r -> 'e' as e from jsonb_array_elements(p_w -> 'rounds') x(r)
+    where x.r ->> 'x' is not null and not exists (select 1 from jsonb_array_elements_text(p_w -> 'order') o(id) where (x.r -> 'e' -> o.id) is null)
+  ), s as (
+    select o.id, (r.e ->> o.id)::integer * case when o.id = r.x and (r.e ->> o.id)::integer > 0
+      and exists (select 1 from jsonb_each_text(r.e) a where a.key <> o.id and a.value::integer <= (r.e ->> o.id)::integer) then 2 else 1 end as pts
+    from r cross join jsonb_array_elements_text(p_w -> 'order') o(id)
+  )
+  select coalesce(max(t.sum), 0)::integer from (select sum(pts) as sum from s group by id) t;
+$$;
+
+create or replace function public.skyjo_move(p_game text, p_device text, p_player text, p_move jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  host boolean := public.is_host();
+  t text := p_move ->> 't';
+  g jsonb; w jsonb; rd jsonb; e jsonb; x jsonb;
+  pid text; who text; ps text[]; err text;
+  cnt integer; r integer; last integer;
+begin
+  if p_move is null or jsonb_typeof(p_move) <> 'object' or length(p_move::text) > 4000 or t is null
+     or coalesce(p_move ->> 'r', '0') !~ '^[0-9]{1,3}$' then
+    raise exception 'ungültiger Zug' using errcode = '22023';
+  end if;
+  if not host and (p_player is not null or t in ('start', 'end', 'reopen', 'edit')) then
+    raise exception 'nur für den Spielleiter' using errcode = '42501';
+  end if;
+  pid := coalesce(p_player, public.game_player_id(p_game, p_device));
+  -- alle Züge einer Partie nacheinander
+  select data into g from public.games where id = p_game and data ->> 'kind' = 'skyjo' for update;
+  if not found then return null; end if;
+  w := g -> 'w';
+
+  if t = 'start' then
+    if g ->> 'phase' <> 'lobby' then return public.get_game(p_game, p_device) || '{"error":"stale"}'; end if;
+    ps := array(select jsonb_array_elements_text(p_move -> 'order'));
+    cnt := cardinality(ps);
+    if cnt not between 2 and 10 or cnt <> (select count(*) from public.game_players p where p.game_id = p_game and p.id = any (ps))
+       or coalesce(p_move ->> 'len', '') !~ '^[1-9][0-9]{1,2}$' then
+      raise exception 'ungültiger Start' using errcode = '22023';
+    end if;
+    g := g || jsonb_build_object('phase', 'running', 'w', jsonb_build_object(
+      'order', to_jsonb(ps), 'len', (p_move ->> 'len')::integer, 'rounds', '[{}]'::jsonb,
+      'names', (select jsonb_object_agg(p.id, p.data ->> 'n') from public.game_players p where p.game_id = p_game and p.id = any (ps))));
+  elsif t = 'reopen' then
+    if g ->> 'phase' <> 'ended' then return public.get_game(p_game, p_device) || '{"error":"stale"}'; end if;
+    g := g || '{"phase":"running"}';
+  else
+    if g ->> 'phase' <> 'running' then return public.get_game(p_game, p_device) || '{"error":"stale"}'; end if;
+    ps := array(select jsonb_array_elements_text(w -> 'order'));
+    cnt := cardinality(ps);
+    r := (p_move ->> 'r')::integer;
+    last := jsonb_array_length(w -> 'rounds') - 1;
+    if t <> 'end' and (r is null or r > last or (t <> 'edit' and r < last)) then
+      return public.get_game(p_game, p_device) || '{"error":"stale"}';
+    end if;
+    if not host and pid <> all (ps) or p_player is not null and p_player <> all (ps) then
+      raise exception 'spielt nicht mit' using errcode = '22023';
+    end if;
+    rd := w -> 'rounds' -> r;
+    e := coalesce(rd -> 'e', '{}');
+
+    if t = 'end' then
+      g := g || '{"phase":"ended"}';
+    elsif t = 'close' then
+      who := p_move ->> 'p';
+      if who is not null and who <> all (ps) then raise exception 'spielt nicht mit' using errcode = '22023'; end if;
+      -- zwei tippen gleichzeitig: Der zweite Tipp gilt nur, wenn er den aktuellen Stand kannte
+      if (rd ->> 'x') is distinct from (p_move ->> 'was') then err := 'closed';
+      elsif who is null and e <> '{}' then err := 'entered';
+      else w := jsonb_set(w, array['rounds', r::text], case when who is null then '{}'::jsonb else rd || jsonb_build_object('x', who) end); end if;
+    elsif t = 'enter' then
+      if pid <> all (ps) then raise exception 'spielt nicht mit' using errcode = '22023'; end if;
+      if rd ->> 'x' is null then err := 'stale';
+      elsif p_move ->> 'n' is null then e := e - pid;
+      elsif p_move ->> 'n' !~ '^-?[0-9]{1,3}$' or (p_move ->> 'n')::integer not between -50 and 300 then
+        raise exception 'ungültige Punkte' using errcode = '22023';
+      else e := e || jsonb_build_object(pid, (p_move ->> 'n')::integer); end if;
+      w := jsonb_set(w, array['rounds', r::text], rd || jsonb_build_object('e', e));
+    elsif t = 'next' then
+      if rd ->> 'x' is null or (select count(*) from jsonb_object_keys(e)) < cnt then err := 'missing';
+      elsif public.skyjo_top(w) >= (w ->> 'len')::integer then g := g || '{"phase":"ended"}';
+      -- wer beendet hat, fängt die nächste Runde an
+      elsif not host and pid <> rd ->> 'x' then err := 'turn';
+      else w := jsonb_set(w, '{rounds}', (w -> 'rounds') || '[{}]'::jsonb); end if;
+    elsif t = 'edit' then
+      -- eine Runde im Nachhinein berichtigen, immer vollständig
+      x := p_move -> 'e'; who := p_move ->> 'x';
+      if who is null or who <> all (ps) or coalesce(jsonb_typeof(x), '') <> 'object' or exists (select 1 from unnest(ps) p
+         where coalesce(x ->> p, '') !~ '^-?[0-9]{1,3}$' or (x ->> p)::integer not between -50 and 300) then
+        raise exception 'ungültige Runde' using errcode = '22023';
+      end if;
+      select jsonb_object_agg(p, (x ->> p)::integer) into e from unnest(ps) p;
+      w := jsonb_set(w, array['rounds', r::text], jsonb_build_object('x', who, 'e', e));
+      -- eine noch leere Runde fällt weg, wenn die Partie damit schon vorher zu Ende war
+      if r < last and w -> 'rounds' -> last = '{}' and public.skyjo_top(w) >= (w ->> 'len')::integer then
+        w := jsonb_set(w, '{rounds}', (w -> 'rounds') - last);
+      end if;
+    else
+      raise exception 'unbekannter Zug' using errcode = '22023';
+    end if;
+    if err is not null then return public.get_game(p_game, p_device) || jsonb_build_object('error', err); end if;
+    g := g || jsonb_build_object('w', w);
+  end if;
+  update public.games set data = g where id = p_game;
+  return public.get_game(p_game, p_device);
+end $$;
+
+revoke execute on function public.skyjo_move(text, text, text, jsonb), public.skyjo_top(jsonb) from public, anon, authenticated;
+grant execute on function public.skyjo_move(text, text, text, jsonb) to anon, authenticated;
 
 -- Doppelkopf. Der ganze Spielstand steht in games.data.w und wird nur hier geändert:
 --   order   Mitspieler im Uhrzeigersinn, first: Platz des ersten Gebers (ab 0), names: Namen beim Start,
