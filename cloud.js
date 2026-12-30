@@ -253,12 +253,14 @@ const join = (quizId, device, name) => run(sb.rpc("join_quiz", { p_quiz: quizId,
 
 /* ---------- Games ---------- */
 const games = {
-  /* { kind, rule, phase, next, me, players: [{ id, n, s, v }] } or null */
+  /* { kind, rule, phase, next, me, w, v, players: [{ id, n, s, v }] } or null */
   watch: (game, device, cb) => poll(() => sb.rpc("get_game", { p_game: game, p_device: device }), cb),
   /* { id } or { error: "taken" | "full" | "closed" } */
   join: (game, device, name) => run(sb.rpc("join_game", { p_game: game, p_device: device, p_name: name })),
   /* { s, v } or null when the game is not running or the player is gone. player: only for the host, otherwise null */
-  enter: (game, device, player, changes) => run(sb.rpc("enter_game", { p_game: game, p_device: device, p_player: player, p_changes: changes }))
+  enter: (game, device, player, changes) => run(sb.rpc("enter_game", { p_game: game, p_device: device, p_player: player, p_changes: changes })),
+  /* one move, see wizard_move in schema.sql. Returns the state like watch, with error if the move was refused */
+  wizard: (game, device, player, move) => run(sb.rpc("wizard_move", { p_game: game, p_device: device, p_player: player, p_move: move }))
 };
 
 window.QuizCloud = { db, images, account, joinRoom, watchLive, submit, join, remoteLine, games };
