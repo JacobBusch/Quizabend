@@ -1987,9 +1987,12 @@ function wizTurn(rd, me, list, rule) {
   const badge = h("p", { class: "w-badge" + (deals ? " is-me" : "") }, deals ? "Du bist mit Geben dran: " + cardsLabel(rd.cards) + " für jeden." + (rd.step === "bid" ? " Deine Ansage kommt zum Schluss." : "") : name(rd.dealer) + " gibt." + (rd.next === me.id ? " In der nächsten Runde bist du dran." : ""));
   if (rd.step === "bid") {
     const no = rd.turn === me.id ? rd.no(rule) : null;
+    /* only chosen so far, counts once it is confirmed */
+    const pick = game.pick && game.pick.r === rd.r && game.pick.n !== no ? game.pick.n : null;
     const undo = mine && rd.seq[rd.bids - 1] === me.id ? h("button", { class: "btn", disabled: busyAttr(), onclick: () => wMove({ t: "unbid", r: rd.r }) }, "Ansage zurücknehmen") : null;
     return [badge, rd.turn === me.id
-      ? h("section", { class: "card stack w-turn" }, h("h2", { class: "h2" }, "Du bist dran: Wie viele Stiche machst du?"), h("p", { class: "muted" }, wSumText(rd)), wPad(rd.cards, null, no, n => wMove({ t: "bid", r: rd.r, n })), no != null ? wNoText(no) : null)
+      ? h("section", { class: "card stack w-turn" }, h("h2", { class: "h2" }, "Du bist dran: Wie viele Stiche machst du?"), h("p", { class: "muted" }, wSumText(rd)), wPad(rd.cards, pick, no, n => { game.pick = { r: rd.r, n }; render(); }), no != null ? wNoText(no) : null,
+        h("button", { class: "btn btn-primary btn-big", style: "width:100%", disabled: pick == null || game.moving ? "" : null, onclick: async () => { const me = game; if (await wMove({ t: "bid", r: rd.r, n: pick })) me.pick = null; } }, pick == null ? "Erst eine Zahl antippen" : tricksLabel(pick) + " bestätigen"))
       : h("section", { class: "card stack" }, h("h2", { class: "h2" }, mine ? "Deine Ansage: " + rd.b[me.id] : name(rd.turn) + " sagt gerade an"), h("p", { class: "muted" }, mine ? name(rd.turn) + " sagt gerade an. " + wSumText(rd) + "."
         : (idx - rd.bids === 1 ? "Danach bist du dran. " : "Vor dir sind noch " + (idx - rd.bids) + " dran. ") + wSumText(rd) + "."), undo)];
   }
