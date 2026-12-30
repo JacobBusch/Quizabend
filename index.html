@@ -8,7 +8,7 @@
 <meta name="description" content="Quiz-App für Familien- und Freundesabende: Kategorien und Fragen anlegen, im Vollbild präsentieren und Punkte für Teams vergeben. Mitspieler scannen einen QR-Code und tippen ihre Antworten auf dem Handy ein, der Spielleiter sieht sie bei der Auflösung. Vor dem Quiz lassen sich Teams in Wunschgröße auslosen. Für eine Spiele-Olympiade gibt es Spielfolien mit Regeln, eine Auslosung von Teams oder Tischen, Halbfinals und Finale, Rundenergebnisse, Punkte nach Platzierung, Stichfragen bei Gleichstand und eine Leiste mit dem aktuellen Punktestand. Ähnlich einem Kneipenquiz oder Pub-Quiz.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Cinzel:wght@700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#EEF0F6; --surface:#FFFFFF; --surface2:#E4E7F0; --ink:#171A2C; --muted:#585E78; --line:#D3D7E4;
@@ -591,41 +591,26 @@ button.w-row:hover{background:var(--surface2)}
 .w-edit td{padding:3px}
 .w-edit .input{padding:6px;min-height:44px}
 .w-block>.note{margin-top:8px}
-/* Look of the Wizard area: night sky, gold, playing cards and a parchment block */
-:root.wiz:root,.card.wiz{
-  --bg:#171136; --surface:#251C4F; --surface2:#33286A; --ink:#F7F0DC; --muted:#BDB1DC; --line:#4B3E85;
-  --accent:#E8B94C; --accent-ink:#20163F; --ok:#7BDB9B; --ok-bg:#173D35; --warn:#FFC078; --warn-bg:#46263A;
-  --danger:#FF909A; --stage:#0F0A28; --display:"Cinzel","Palatino Linotype",Palatino,Georgia,serif; color-scheme:dark;
+/* Look of the Wizard area: calm night blue with a little gold */
+:root.wiz:root{
+  --bg:#1A1A2B; --surface:#242438; --surface2:#2F2F47; --ink:#EFEDE6; --muted:#ABA9BF; --line:#3D3D58;
+  --accent:#D9B665; --accent-ink:#1F1B2E; --ok:#7CCB98; --ok-bg:#1F362F; --warn:#EBB27C; --warn-bg:#3A2D2C;
+  --danger:#F0939A; --stage:#242438; color-scheme:dark;
 }
-.card.wiz{color:var(--ink);background:var(--surface);border-color:#A9812F}
-.wiz body{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' fill='%23F6DFA0' opacity='.55'%3E%3Ccircle cx='28' cy='46' r='1.2'/%3E%3Ccircle cx='120' cy='18' r='.8'/%3E%3Ccircle cx='205' cy='70' r='1.4' opacity='.7'/%3E%3Ccircle cx='288' cy='30' r='.9'/%3E%3Ccircle cx='70' cy='150' r='.8' opacity='.7'/%3E%3Ccircle cx='170' cy='175' r='1'/%3E%3Ccircle cx='262' cy='200' r='.8'/%3E%3Ccircle cx='40' cy='255' r='1.3' opacity='.6'/%3E%3Ccircle cx='140' cy='290' r='.9'/%3E%3Cpath d='M240 280l1.500 5.500 5.500 1.500-5.500 1.500-1.500 5.500-1.500-5.500-5.500-1.500 5.500-1.500zM95 85l1 4 4 1-4 1-1 4-1-4-4-1 4-1z' opacity='.8'/%3E%3C/svg%3E"),linear-gradient(#171136,#2A1B57);min-height:100vh}
-.wiz .bar{background:#130D2E;border-bottom-color:#A9812F}
-.wiz .k-strip{background:#171136;border-bottom-color:#A9812F}
-.wiz .card,.wiz .play-box{border-color:#6B5597}
-.w-hat svg{display:block;width:44px;height:44px}
+.w-hat svg{display:block;width:36px;height:36px}
 .w-hat{flex:none}
 .w-title,.w-head{display:flex;align-items:center;gap:12px}
-.wiz .h1{color:#F6DB92}
-.wiz .btn-primary{background:linear-gradient(#F5D37A,#D69F35);border-color:#F8E3A6;color:var(--accent-ink)}
-.wiz .btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-/* numbers as playing cards */
-.wiz .w-pad button{min-height:78px;font-size:1.8rem;border:2px solid #C9942E;border-radius:12px;background:radial-gradient(circle at 50% 35%,#FFF9E8,#EBD8AC);color:#2B1D47;box-shadow:inset 0 0 0 3px #F8EDCF,inset 0 0 0 4px #D3B26A,0 3px 8px rgba(0,0,0,.35)}
-.wiz .w-pad button:not([disabled]):hover{filter:brightness(1.05)}
-.wiz .w-pad button[aria-pressed="true"]{background:linear-gradient(#7B5AD9,#4A2F9E);color:#FFF3CF;box-shadow:inset 0 0 0 3px #5F42B8,inset 0 0 0 4px #F0C75E}
-.wiz .w-pad button.w-no{background:none;border:2px dashed #6B5597;color:var(--muted);box-shadow:none;opacity:.75}
-/* players with the colour of their card */
-.wiz :is(.w-num b,.w-pts,.w-big,.k-strip b,.k-keys button,.w-tab tfoot td){font-family:"Bricolage Grotesque",system-ui,sans-serif}
-.wiz .w-row{border-color:#6B5597;border-left:8px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 26%,#251C4F),#251C4F 55%)}
-.wiz button.w-row:hover{filter:brightness(1.12)}
-.wiz .w-row.me{border-color:#F0C75E;border-left-color:var(--c)}
-.wiz .w-row.is-turn{border-color:#F0C75E;border-left-color:var(--c);box-shadow:0 0 0 2px #F0C75E,0 0 22px rgba(240,199,94,.45)}
+.wiz .w-pad button:not([disabled]){background:var(--surface2)}
+.wiz .w-pad button[aria-pressed="true"]{background:var(--accent)}
+/* a narrow strip in the colour of the player */
+.wiz .w-row{border-width:1px;border-left:5px solid var(--c)}
+.wiz .w-row.me{border-color:var(--muted);border-left-color:var(--c)}
+.wiz .w-row.is-turn{border-color:var(--accent);border-left-color:var(--c);box-shadow:0 0 0 1px var(--accent)}
 .wiz .w-row .sc-dot{display:none}
-.wiz .w-deal{background:#F0C75E;color:#20163F}
-.wiz .w-status{border:1px solid #A9812F}
-.wiz .w-turn{box-shadow:0 0 22px rgba(240,199,94,.25)}
-/* the block */
-.wiz .w-tab{--surface:#F5E9CC;--surface2:#E9D7AE;--ink:#2B1D10;--muted:#6E5735;--line:#D9C49A;--ok:#1C6B3A;--accent:#4A2F9E;--accent-ink:#FFF3CF;color:var(--ink);border:2px solid #C9942E}
-.wiz .k-dlg{border:2px solid #C9942E}
+.wiz .w-deal{background:var(--surface2);color:var(--accent)}
+.wiz .w-turn{border-width:1px}
+.wiz .w-badge.is-me{background:var(--surface);color:var(--accent);border:1px solid var(--accent)}
+.wiz .w-tab tfoot>tr>*{background:var(--surface2);color:var(--accent)}
 details>summary{cursor:pointer;font-weight:700}
 @media (min-width:1000px){.w-cols{display:grid;grid-template-columns:minmax(400px,5fr) minmax(0,6fr);gap:24px;align-items:start}.wrap.k-wide:has(.w-cols){max-width:1700px}}
 @media (min-width:1500px){.w-screen .w-row{min-height:76px}.w-screen .w-name b{font-size:1.5rem}.w-screen .w-num b{font-size:2.2rem}.w-screen .w-row small{font-size:1rem}.w-screen .w-status{font-size:1.4rem}.w-screen .w-tab{font-size:1.15rem}}
@@ -1642,7 +1627,7 @@ function renderGames() {
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Kniffel"),
       h("p", { class: "muted" }, "Ihr würfelt am Tisch. Jeder scannt den QR-Code und führt seinen Block auf dem Handy, die App rechnet."),
       h("button", { class: "btn btn-primary btn-big", onclick: () => newGame() }, icon("plus"), "Neue Partie")),
-    h("section", { class: "card stack wiz" }, h("h2", { class: "h2 w-title" }, wHat(), "Wizard"),
+    h("section", { class: "card stack" }, h("h2", { class: "h2 w-title" }, wHat(), "Wizard"),
       h("p", { class: "muted" }, "Ihr spielt mit euren Karten. Jeder tippt Ansage und Stiche auf dem Handy ein, der große Bildschirm zeigt alles auf einen Blick."),
       h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "wizard") }, icon("plus"), "Neue Wizard-Partie")),
     olympics.length ? [h("h2", { class: "h2", style: "margin:28px 0 12px" }, "Olympiaden"), quizListEl(olympics)] : null,
@@ -2034,7 +2019,7 @@ function renderWizPlay(host) {
     else main.append(...wizTurn(rd, me, list, live.rule).filter(Boolean));
     main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Alle Ansagen"), wTableau(rd, list, me && me.id)));
   }
-  main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block der Wahrheit"), wTable(live, list), wLegend(live)));
+  main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block"), wTable(live, list), wLegend(live)));
   const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
   $("#app").replaceChildren(topBar(null, null, h("span", { class: "row" }, me ? h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name) : null, host)), main);
   if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
