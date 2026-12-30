@@ -192,6 +192,7 @@ create policy "Spielleiter verwaltet Bilder" on storage.objects for all to authe
 --   games         eine Partie. data: kind ('kniffel'), rule ('bonus' | 'max'), phase ('lobby' | 'running' | 'ended'),
 --                 createdAt, result (Endstand), next (ID der Folgepartie)
 --   game_players  ein Block je Mitspieler. data: n (Name), at (Anmeldung), s (Einträge)
+--                 s.r enthält die Punkte früherer Runden, die schreibt nur die App des Spielleiters
 -- Handys rufen nur get_game, join_game und enter_game auf und schreiben ausschließlich den eigenen Block.
 -- ---------------------------------------------------------------------------
 create table if not exists public.games (
