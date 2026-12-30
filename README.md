@@ -10,6 +10,8 @@ Und Phase 10: Auch hier liegen die echten Karten auf dem Tisch. Am Ende jeder Ru
 
 Und Skyjo Action: Wer alle Karten offen hat, meldet das auf dem Handy. Danach tippt jeder die übrigen Karten oder gleich die Summe ein. Die App verdoppelt die Punkte, wenn der Beender nicht allein die wenigsten hat, und beendet die Partie, sobald jemand 100 Punkte erreicht.
 
+Und Doppelkopf, zu viert bis zu sechst: Nach jedem Spiel trägt einer für alle ein, wer Re war, die Augen, Ansagen und Sonderpunkte. Die App rechnet nach den Turnierregeln des Deutschen Doppelkopf-Verbands ab, auch Soli. Verdoppeln, Karlchen fangen, Bockrunden und Geld lassen sich vor dem Start einschalten.
+
 Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quizze, Antworten und Bilder liegen in einem Supabase-Projekt, nicht in diesem Repository.
 
 | Datei | Inhalt |
@@ -30,7 +32,7 @@ Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quiz
 
 ## Wer darf was
 
-Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, sich mit einem Namen anmelden, solange der Spielleiter das erlaubt (`join_quiz`), und Antworten abgeben (`submit_answers`). Bei einer Kniffelpartie lesen sie die Blöcke aller Mitspieler (`get_game`), melden sich an (`join_game`) und schreiben nur in den eigenen Block (`enter_game`), bei Wizard nur eigene Ansagen und Stiche sowie die Bombe (`wizard_move`), bei Phase 10 nur die eigenen Restkarten (`phase10_move`), bei Skyjo Action nur die eigenen Punkte und wer die Runde beendet hat (`skyjo_move`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
+Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, sich mit einem Namen anmelden, solange der Spielleiter das erlaubt (`join_quiz`), und Antworten abgeben (`submit_answers`). Bei einer Kniffelpartie lesen sie die Blöcke aller Mitspieler (`get_game`), melden sich an (`join_game`) und schreiben nur in den eigenen Block (`enter_game`), bei Wizard nur eigene Ansagen und Stiche sowie die Bombe (`wizard_move`), bei Phase 10 nur die eigenen Restkarten (`phase10_move`), bei Skyjo Action nur die eigenen Punkte und wer die Runde beendet hat (`skyjo_move`), bei Doppelkopf das Ergebnis des laufenden Spiels für alle (`doko_move`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
 
 ## Gut zu wissen
 
