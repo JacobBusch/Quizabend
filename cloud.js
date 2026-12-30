@@ -26,13 +26,15 @@ async function run(query) {
 }
 
 /* ---------- Database ---------- */
-/* "quizzes", "quizzes/<q>/categories", "quizzes/<q>/answers", "inbox/<q>/teams", "live", "ideas" */
+/* "quizzes", "quizzes/<q>/categories", "quizzes/<q>/answers", "inbox/<q>/teams", "live", "ideas", "games", "games/<g>/players" */
 function locate(path) {
   const p = path.split("/");
   if (p[0] === "quizzes" && p.length <= 2) return { table: "quizzes", id: p[1] };
   if (p[0] === "quizzes" && (p[2] === "categories" || p[2] === "answers")) return { table: p[2], quiz: p[1], id: p[3] };
   if (p[0] === "inbox" && p[2] === "teams") return { table: "inbox", quiz: p[1], id: p[3] };
   if (p[0] === "ideas" && p.length <= 2) return { table: "ideas", id: p[1] };
+  if (p[0] === "games" && p.length <= 2) return { table: "games", id: p[1] };
+  if (p[0] === "games" && p[2] === "players") return { table: "game_players", quiz: p[1], id: p[3], parent: "game_id" };
   if (p[0] === "live") return { table: "live", id: p[1] };
   throw fail("invalid_argument");
 }
@@ -55,7 +57,7 @@ function noteWrite(loc, data) {
   });
 }
 function filtered(q, loc) {
-  if (loc.quiz) q = q.eq("quiz_id", loc.quiz);
+  if (loc.quiz) q = q.eq(loc.parent || "quiz_id", loc.quiz);
   if (loc.id) q = q.eq("id", loc.id);
   return q;
 }
@@ -98,7 +100,7 @@ let changes = null;
 function listen() {
   if (changes) return;
   changes = sb.channel("aenderungen");
-  ["quizzes", "categories", "answers", "live", "inbox", "ideas"].forEach(table =>
+  ["quizzes", "categories", "answers", "live", "inbox", "ideas", "games"].forEach(table =>
     changes.on("postgres_changes", { event: "*", schema: "public", table }, () => watchers.forEach(w => { if (w.loc.table === table) w.soon(); })));
   changes.subscribe(status => { if (status === "SUBSCRIBED") watchers.forEach(w => w.soon()); });
 }
@@ -120,7 +122,7 @@ const db = {
       onSnapshot: (cb, err) => watch(loc, rows => cb(snapDoc(loc.id, rows.get(loc.id))), err),
       set: async data => {
         const d = clone(data), row = { id: loc.id, data: d };
-        if (loc.quiz) row.quiz_id = loc.quiz;
+        if (loc.quiz) row[loc.parent || "quiz_id"] = loc.quiz;
         await run(sb.from(loc.table).upsert(row));
         noteWrite(loc, d);
       },
@@ -225,14 +227,15 @@ function remoteLine(secret, role, onMessage, onLink) {
   };
 }
 /* What the phones may see: questions that were already shown, solutions only after the host has resolved them */
-function watchLive(quizId, cb) {
+const watchLive = (quizId, cb) => poll(() => sb.rpc("get_live", { p_quiz: quizId }), cb);
+function poll(ask, cb) {
   let last, off = false, busy = false, again = false;
   const load = async () => {
     if (off) return;
     if (busy) { again = true; return; }
     busy = true; again = false;
     try {
-      const d = await run(sb.rpc("get_live", { p_quiz: quizId })), s = JSON.stringify(d);
+      const d = await run(ask()), s = JSON.stringify(d);
       if (!off && s !== last) { last = s; cb(d); }
     } catch (e) { /* the next round tries again */ }
     busy = false; if (again) load();
@@ -248,5 +251,15 @@ const submit = (quizId, device, team, round, answers) =>
 /* { id } of the new team, or { error: "taken" | "full" | "closed" } */
 const join = (quizId, device, name) => run(sb.rpc("join_quiz", { p_quiz: quizId, p_device: device, p_name: name }));
 
-window.QuizCloud = { db, images, account, joinRoom, watchLive, submit, join, remoteLine };
+/* ---------- Games ---------- */
+const games = {
+  /* { kind, rule, phase, next, me, players: [{ id, n, s, v }] } or null */
+  watch: (game, device, cb) => poll(() => sb.rpc("get_game", { p_game: game, p_device: device }), cb),
+  /* { id } or { error: "taken" | "full" | "closed" } */
+  join: (game, device, name) => run(sb.rpc("join_game", { p_game: game, p_device: device, p_name: name })),
+  /* { s, v } or null when the game is not running or the player is gone. player: only for the host, otherwise null */
+  enter: (game, device, player, changes) => run(sb.rpc("enter_game", { p_game: game, p_device: device, p_player: player, p_changes: changes }))
+};
+
+window.QuizCloud = { db, images, account, joinRoom, watchLive, submit, join, remoteLine, games };
 })();
