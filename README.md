@@ -4,6 +4,8 @@ Quiz-App für Familien- und Freundesabende. Der Spielleiter sammelt Ideen, legt 
 
 Über den Umschalter „Spiele“ lässt sich eine Kniffelpartie starten: Gewürfelt wird am Tisch, jeder führt seinen Block auf dem Handy, die App rechnet und zeigt alle Blöcke auf dem großen Bildschirm.
 
+Ebenso Wizard: Gespielt wird mit den echten Karten, Ansagen und Stiche kommen vom Handy. Die Datenbank achtet auf die Reihenfolge der Ansagen und darauf, ob die letzte Zahl erlaubt ist, und kennt Bombe und Wolke.
+
 Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quizze, Antworten und Bilder liegen in einem Supabase-Projekt, nicht in diesem Repository.
 
 | Datei | Inhalt |
@@ -24,7 +26,7 @@ Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quiz
 
 ## Wer darf was
 
-Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, sich mit einem Namen anmelden, solange der Spielleiter das erlaubt (`join_quiz`), und Antworten abgeben (`submit_answers`). Bei einer Kniffelpartie lesen sie die Blöcke aller Mitspieler (`get_game`), melden sich an (`join_game`) und schreiben nur in den eigenen Block (`enter_game`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
+Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, sich mit einem Namen anmelden, solange der Spielleiter das erlaubt (`join_quiz`), und Antworten abgeben (`submit_answers`). Bei einer Kniffelpartie lesen sie die Blöcke aller Mitspieler (`get_game`), melden sich an (`join_game`) und schreiben nur in den eigenen Block (`enter_game`), bei Wizard nur eigene Ansagen und Stiche sowie die Bombe (`wizard_move`). Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
 
 ## Gut zu wissen
 
