@@ -712,6 +712,48 @@ button.w-row:hover{background:var(--surface2)}
 .d-mine.is-ok{color:var(--ok)}
 .d-mine.is-bad{color:var(--danger)}
 .d-tag{margin-left:6px;font-weight:400;color:var(--muted)}
+/* Stadt, Land, Fluss: the same calm look in dark green like an old atlas */
+:root.slf:root{
+  --bg:#14231F; --surface:#1D312B; --surface2:#28413A; --ink:#EEF0E4; --muted:#A3B8AC; --line:#37564C;
+  --accent:#E3C878; --accent-ink:#1C2A20; --ok:#8AD4A0; --ok-bg:#1F4030; --warn:#EBB97C; --warn-bg:#3D3322;
+  --danger:#F29A8F; --stage:#1D312B;
+}
+.slf .btn-danger-solid{background:#C8402F;border-color:#C8402F;color:#fff}
+.l-letter{display:inline-grid;place-items:center;width:clamp(180px,34vh,380px);aspect-ratio:1;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-weight:800;font-size:clamp(8rem,25vh,17rem);line-height:1}
+.l-letter.is-small{flex:none;width:72px;border-radius:14px;font-size:3rem}
+.l-play{display:grid;justify-items:center;gap:18px;text-align:center;padding:12px 0}
+.l-cats{font-size:clamp(1.1rem,2.2vw,1.9rem);font-weight:700;overflow-wrap:anywhere}
+.l-head{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.l-chips{display:flex;flex-wrap:wrap;gap:8px}
+.l-chips .btn{white-space:normal;text-align:left;overflow-wrap:anywhere}
+.l-chips .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.l-chips.is-abc .btn{width:46px;padding:0}
+.l-field .input{font-size:1.2rem;min-height:52px;font-weight:700}
+.l-field+.l-field{margin-top:12px}
+.slf .k-keys button[disabled]{opacity:.35;text-decoration:line-through;cursor:not-allowed}
+.l-stop{font-size:1.3rem;min-height:64px}
+.l-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px;align-items:start}
+.l-cat{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.l-cat h3{padding:10px 14px;background:var(--surface2);font-size:1.1rem;overflow-wrap:anywhere}
+.l-cat ul{list-style:none;margin:0;padding:0}
+.l-cat li+li{border-top:1px solid var(--line)}
+.l-row{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:5px 14px;border:0;background:transparent;color:inherit;text-align:left}
+button.l-row{cursor:pointer}
+button.l-row:hover{background:var(--surface2)}
+.l-row.me{box-shadow:inset 4px 0 0 var(--accent)}
+.l-word{flex:1;min-width:0}
+.l-word small{display:block;color:var(--muted);font-size:.82rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.l-word b{display:block;font-size:1.12rem;line-height:1.25;overflow-wrap:anywhere}
+.l-word b.is-none{color:var(--muted);font-weight:400}
+.l-word b.is-out{color:var(--muted);text-decoration:line-through}
+.l-pts{flex:none;min-width:2.6em;padding:4px 8px;border-radius:9px;background:var(--surface2);text-align:center;font-family:var(--display);font-weight:800;font-size:1.2rem;font-variant-numeric:tabular-nums}
+.l-pts small{margin-left:3px;font-size:.75rem;font-weight:400}
+.l-pts.l-20{background:var(--accent);color:var(--accent-ink)}
+.l-pts.l-10{background:var(--ok-bg);color:var(--ok)}
+.l-pts.l-5{background:var(--warn-bg);color:var(--warn)}
+.l-pts.l-0{color:var(--muted)}
+button.l-row .l-pts{outline:1px dashed var(--line);outline-offset:2px}
+@media (min-width:1500px){.w-screen .l-word b{font-size:1.4rem}.w-screen .l-word small{font-size:1rem}.w-screen .l-pts{font-size:1.4rem}.w-screen .l-cat h3{font-size:1.3rem}}
 details>summary{cursor:pointer;font-weight:700}
 @media (min-width:1000px){.w-cols{display:grid;grid-template-columns:minmax(400px,5fr) minmax(0,6fr);gap:24px;align-items:start}.wrap.k-wide:has(.w-cols){max-width:1700px}}
 @media (min-width:1500px){.w-screen .w-row{min-height:76px}.w-screen .w-name b{font-size:1.5rem}.w-screen .w-num b{font-size:2.2rem}.w-screen .w-row small{font-size:1rem}.w-screen .w-status{font-size:1.4rem}.w-screen .w-tab{font-size:1.15rem}}
@@ -726,7 +768,7 @@ details>summary{cursor:pointer;font-weight:700}
 <script src="lib/qrcode.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
-<script src="cloud.js?v=10"></script>
+<script src="cloud.js?v=11"></script>
 <script>
 (() => {
 "use strict";
@@ -1249,10 +1291,11 @@ const gameKind = () => view.name === "game" ? (home.games.find(g => g.id === vie
   : view.name === "gameplay" ? (game && game.live ? game.live.kind : (/^#(\w+)-/.exec(location.hash) || [])[1]) : null;
 function render() {
   pendingRender = false;
-  document.documentElement.classList.toggle("wiz", ["wizard", "phase10", "skyjo", "doko"].includes(gameKind()));
+  document.documentElement.classList.toggle("wiz", ["wizard", "phase10", "skyjo", "doko", "slf"].includes(gameKind()));
   document.documentElement.classList.toggle("p10", gameKind() === "phase10");
   document.documentElement.classList.toggle("sky", gameKind() === "skyjo");
   document.documentElement.classList.toggle("doko", gameKind() === "doko");
+  document.documentElement.classList.toggle("slf", gameKind() === "slf");
   if (view.name === "home") renderHome();
   else if (view.name === "quiz") renderQuiz();
   else if (view.name === "cat") renderCat();
@@ -1282,7 +1325,7 @@ function showProblem(text) {
 }
 const joinId = () => { const m = /^#mitspielen(?:-([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ""); return m ? m[1] || "" : null; };
 const remoteId = () => { const m = /^#leiter-([a-f0-9]{32})$/.exec(location.hash || ""); return m ? m[1] : null; };
-const gameId = () => { const m = /^#(?:kniffel|wizard|phase10|skyjo|doko)-([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ""); return m ? m[1] : null; };
+const gameId = () => { const m = /^#(?:kniffel|wizard|phase10|skyjo|doko|slf)-([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ""); return m ? m[1] : null; };
 async function boot() {
   if (!cloud) { showProblem("Die App ist noch nicht mit der Datenbank verbunden."); return; }
   const secret = remoteId();
@@ -1571,7 +1614,7 @@ const dieIcon = n => h("span", { style: "display:inline-flex", "aria-hidden": "t
   + DOTS[n].map(d => '<circle cx="' + (7.5 + d % 3 * 6.5) + '" cy="' + (7.5 + Math.floor(d / 3) * 6.5) + '" r="2.4" fill="currentColor"/>').join("") + "</svg>" });
 
 let game = null;
-const GAMES = { kniffel: "Kniffel", wizard: "Wizard", phase10: "Phase 10", skyjo: "Skyjo Action", doko: "Doppelkopf" };
+const GAMES = { kniffel: "Kniffel", wizard: "Wizard", phase10: "Phase 10", skyjo: "Skyjo Action", doko: "Doppelkopf", slf: "Stadt, Land, Fluss" };
 const gameUrl = (id, kind) => location.origin + location.pathname + "#" + (kind || "kniffel") + "-" + id;
 const gameUnsaved = () => !!game && game.host && [...game.entries.values()].some(e => Object.keys(e.pend).length);
 const pendKey = id => "quizabend-kniffel-" + id, LS_NAME = "quizabend-name";
@@ -1582,6 +1625,7 @@ function enterRoom(id, host) {
     if (game !== me) return;
     /* asked before one of our own moves was stored */
     if (d && me.live && (d.v || 0) < (me.live.v || 0)) return;
+    const stage = lStage(me.live);
     me.live = d; me.loaded = true; clearTimeout(me.timer);
     const ids = new Set(d ? d.players.map(p => p.id) : []);
     /* what was not sent before the next round began belongs to the old sheet */
@@ -1590,7 +1634,8 @@ function enterRoom(id, host) {
     if (me.edit && !ids.has(me.edit)) me.edit = null;
     if (!host && d && ids.has(d.me)) { me.was = true; me.msg = ""; }
     else if (!host && me.was) { me.was = false; me.msg = "Du bist gerade nicht mehr in der Liste der Mitspieler."; keepPending(); }
-    softRender(); me.entries.forEach((e, pid) => pushEntry(pid));
+    if (stage !== lStage(d) && lStage(d)) { closePick(); render(); } else softRender();
+    me.entries.forEach((e, pid) => pushEntry(pid));
   });
   me.room = cloud.joinRoom("kniffel-" + id, () => {}, () => me.watch.refresh());
   return me;
@@ -1729,6 +1774,7 @@ function renderGames() {
     if (g.kind === "phase10") { const l = g.phase === "ended" && g.w ? pPlayers({ w: g.w, rule: g.rule }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
     if (g.kind === "skyjo") { const l = g.phase === "ended" && g.w ? sPlayers({ w: g.w }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + sPts(l[0].total) + ")" : ""; }
     if (g.kind === "doko") { const d = g.phase === "ended" && g.w ? dPlayers({ w: g.w }) : null, l = d && d.games.some(x => x.done) ? d.list.filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
+    if (g.kind === "slf") { const x = g.phase === "ended" && g.w ? lPlayers({ w: g.w }) : null, l = x && x.any ? x.list.filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
     const r = g.phase === "ended" && Array.isArray(g.result) ? g.result : []; return r.length ? r.filter(x => x.pts === r[0].pts).map(x => x.n).join(", ") + " (" + ptsLabel(r[0].pts) + ")" : ""; };
   $("#app").replaceChildren(topBar(null), h("main", { class: "wrap stack" }, areaSwitch(),
     h("h1", { class: "h1" }, "Spiele"),
@@ -1747,6 +1793,9 @@ function renderGames() {
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Doppelkopf"),
       h("p", { class: "muted" }, "Ihr spielt mit euren Karten. Nach jedem Spiel trägt einer ein, wer Re war, die Augen und die Ansagen. Die App rechnet die Punkte aus und weiß, wer gibt."),
       h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "doko") }, icon("plus"), "Neue Partie Doppelkopf")),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Stadt, Land, Fluss"),
+      h("p", { class: "muted" }, "Du wählst die Kategorien, die App zieht den Buchstaben. Alle schreiben auf dem Handy, bis jemand stoppt. Dann stehen hier alle Antworten mit Punkten."),
+      h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "slf") }, icon("plus"), "Neue Partie Stadt, Land, Fluss")),
     olympics.length ? [h("h2", { class: "h2", style: "margin:28px 0 12px" }, "Olympiaden"), quizListEl(olympics)] : null,
     h("h2", { class: "h2", style: "margin:28px 0 12px" }, "Partien"),
     home.gamesState === "error" ? h("p", { class: "banner" }, "Die Partien lassen sich gerade nicht laden. Lade die Seite neu.")
@@ -1792,13 +1841,14 @@ function renderGameHost() {
   const g = home.games.find(x => x.id === view.id), app = $("#app"), back = topBar("Alle Spiele", goHome);
   if (!g) { app.replaceChildren(back, h("main", { class: "wrap" }, h("p", { class: "muted" }, home.gamesState === "loading" ? "Partie wird geladen …" : "Diese Partie gibt es nicht mehr."))); return; }
   const list = gamePlayers(g.phase), set = o => { game.ask = null; saveGame(Object.assign({}, g, o)); render(); };
-  if (!["wizard", "phase10", "skyjo", "doko"].includes(g.kind) && wantAwake !== (g.phase === "running")) keepAwake(g.phase === "running");
+  if (!["wizard", "phase10", "skyjo", "doko", "slf"].includes(g.kind) && wantAwake !== (g.phase === "running")) keepAwake(g.phase === "running");
   const late = [...game.entries.values()].some(e => e.failed && Object.keys(e.pend).length) ? h("p", { class: "banner", role: "status" }, "Gerade keine Verbindung. Deine Einträge werden übertragen, sobald sie wieder da ist.") : null;
   const del = twice("del", "Partie löschen", "Wirklich löschen?", "btn-ghost btn-danger", () => { queueWrite("game:" + g.id, () => store.delGame(g.id)); home.games = home.games.filter(x => x.id !== g.id); goHome(); });
   if (g.kind === "wizard") { renderWizHost(g, back, del); return; }
   if (g.kind === "phase10") { renderP10Host(g, back, del); return; }
   if (g.kind === "skyjo") { renderSkyHost(g, back, del); return; }
   if (g.kind === "doko") { renderDokoHost(g, back, del); return; }
+  if (g.kind === "slf") { renderSlfHost(g, back, del); return; }
   const edit = list.find(p => p.id === game.edit);
   if (edit && g.phase !== "lobby") {
     app.replaceChildren(topBar("Zur Partie", () => { game.edit = null; render(); }), h("main", { class: "wrap stack" }, h("h1", { class: "h1" }, "Block von " + edit.name), late,
@@ -1892,6 +1942,7 @@ function renderGamePlay() {
   if (live.kind === "phase10" && live.w) { renderP10Play(host); return; }
   if (live.kind === "skyjo" && live.w) { renderSkyPlay(host); return; }
   if (live.kind === "doko" && live.w) { renderDokoPlay(host); return; }
+  if (live.kind === "slf" && live.w) { renderSlfPlay(host); return; }
   const list = gamePlayers(live.phase), me = list.find(p => p.id === live.me);
   const nextBtn = live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => { location.hash = "kniffel-" + live.next; } }, "Zur neuen Partie") : null;
   if (!me || game.rename) {
@@ -1905,7 +1956,7 @@ function renderGamePlay() {
   }
   const pill = h("span", { class: "row" }, h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name), host);
   const e = game.entries.get(me.id), rule = K_RULES[live.rule] ? h("p", { class: "note" }, K_RULES[live.rule] + ".") : "";
-  if (live.phase === "lobby") main.append(h("h1", { class: "h1" }, "Du bist dabei, " + me.name + "!"), h("p", { class: "muted" }, live.kind === "doko" ? "Gleich geht es los. Hier siehst du dann, wer gibt und wie es steht." : live.kind === "wizard" ? "Gleich geht es los. Hier sagst du dann deine Stiche an." : live.kind !== "kniffel" ? "Gleich geht es los. Hier trägst du dann am Ende jeder Runde ein, was bei dir übrig ist." : "Gleich geht es los. Dein Block erscheint hier, sobald die Partie startet."), rule,
+  if (live.phase === "lobby") main.append(h("h1", { class: "h1" }, "Du bist dabei, " + me.name + "!"), h("p", { class: "muted" }, live.kind === "slf" ? "Gleich geht es los. Dann erscheint hier der erste Buchstabe, und alle schreiben sofort." : live.kind === "doko" ? "Gleich geht es los. Hier siehst du dann, wer gibt und wie es steht." : live.kind === "wizard" ? "Gleich geht es los. Hier sagst du dann deine Stiche an." : live.kind !== "kniffel" ? "Gleich geht es los. Hier trägst du dann am Ende jeder Runde ein, was bei dir übrig ist." : "Gleich geht es los. Dein Block erscheint hier, sobald die Partie startet."), rule,
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Mitspieler"), h("ul", { class: "team-list" }, list.map(p => h("li", { class: "team-row" }, h("i", { class: "team-dot", style: "background:" + p.color }), p.id === me.id ? h("b", null, p.name) : p.name)))),
     h("div", null, h("button", { class: "btn", onclick: () => { game.rename = true; game.name = me.name; render(); } }, "Namen ändern")));
   else {
@@ -1949,12 +2000,12 @@ function wPlayers(live) {
 }
 const wWinner = list => { const l = list.filter(p => p.place === 1).map(p => p.name); return l.join(", ").replace(/, ([^,]*)$/, " und $1") + (l.length > 1 ? " gewinnen" : " gewinnt"); };
 const W_ERR = { turn: "Gerade ist jemand anderes dran.", sum: "Diese Zahl darf nicht angesagt werden, sonst geht die Rechnung genau auf.", late: "Die Ansage lässt sich nicht mehr zurücknehmen.",
-  open: "Es fehlen noch Stiche.", missing: "Es fehlen noch Einträge.", out: "Es hat schon jemand anderes keine Karten mehr.", closed: "Das hat gerade schon jemand eingetragen.", entered: "Es sind schon Punkte eingetragen. Wähl aus, wer stattdessen beendet hat.", taken: "Jemand war schneller, das Spiel ist schon eingetragen.", stale: "Der Stand hat sich gerade geändert. Schau nochmal nach." };
+  open: "Es fehlen noch Stiche.", missing: "Es fehlen noch Einträge.", out: "Es hat schon jemand anderes keine Karten mehr.", closed: "Das hat gerade schon jemand eingetragen.", entered: "Es sind schon Punkte eingetragen. Wähl aus, wer stattdessen beendet hat.", taken: "Jemand war schneller, das Spiel ist schon eingetragen.", solo: "20 Punkte gehen nur, wenn sonst niemand in dieser Kategorie Punkte hat.", empty: "Ohne Wort gibt es keine Punkte.", stale: "Der Stand hat sich gerade geändert. Schau nochmal nach." };
 async function wMove(move, pid) {
   const me = game; if (!me || me.moving) return false;
   me.moving = true; me.ask = null; closePick(); render();
   let d = null, bad = null;
-  try { d = await cloud.games[me.live && ["phase10", "skyjo", "doko"].includes(me.live.kind) ? me.live.kind : "wizard"](me.id, devId, pid || null, move); } catch (e) { bad = e; }
+  try { d = await cloud.games[me.live && ["phase10", "skyjo", "doko", "slf"].includes(me.live.kind) ? me.live.kind : "wizard"](me.id, devId, pid || null, move); } catch (e) { bad = e; }
   me.moving = false;
   if (game !== me) return false;
   const err = d && d.error;
@@ -2790,6 +2841,234 @@ function renderDokoPlay(host) {
     if (!game.df) main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Zwischenstand"), dTableau(live, list, rd, me && me.id)));
   }
   if (!game.df) main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block"), dTable(live, list, games)));
+  const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
+  $("#app").replaceChildren(topBar(null, null, h("span", { class: "row" }, me ? h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name) : null, host)), main);
+  if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
+}
+
+/* ---------- Games: Stadt, Land, Fluss ---------- */
+/* Everyone writes on the own phone until somebody presses stop. The state is games.data.w, changed by slf_move alone (see schema.sql).
+   What the others write is not sent to the phones before the stop. It holds the words and the points set by hand, the rest is calculated here:
+   20 for the only one with points in a category, 10 for a word of one's own, 5 for the same word, 0 without a word. */
+const L_MIN = 2, L_MAX = 20, L_CATS = 12, L_WORD = 40, LS_SLF = "quizabend-slf", L_ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const L_PRESET = ["Stadt", "Land", "Fluss", "Vorname", "Tier", "Beruf", "Pflanze", "Essen", "Getränk", "Promi", "Film oder Serie", "Band oder Sänger", "Lied", "Marke", "Automodell", "Sportart", "Sportler", "Hobby", "Kleidungsstück", "Körperteil", "Im Haushalt", "Im Supermarkt", "Schimpfwort", "Ausrede fürs Zuspätkommen", "Trennungsgrund", "Schlechtes Geschenk"];
+const lBase = c => String(c || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+const lSame = s => String(s).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
+/* The first letter always stays. Ä, Ö and Ü count as A, O and U: whoever types them after the given letter replaces it */
+function lFix(v, l) {
+  let s = String(v).replace(/^\s+/, "");
+  if (lBase(s[0]) !== l) s = l + s;
+  if (s[1] && s[0] === l && lBase(s[1]) === l && s[1].toUpperCase() !== l) s = s[1].toUpperCase() + s.slice(2);
+  return (s[0].toUpperCase() + s.slice(1)).slice(0, L_WORD);
+}
+/* One round, calculated. pts is null for as long as they are writing */
+function lRound(w, r) {
+  const rd = w.rounds[r], done = rd.x != null, word = (p, c) => ((rd.a || {})[p] || [])[c] || "", hand = (p, c) => ((rd.p || {})[p] || {})[c];
+  const cells = w.cats.map((_, c) => {
+    const has = w.order.filter(p => word(p, c) && hand(p, c) !== 0), key = Object.fromEntries(has.map(p => [p, lSame(word(p, c)) || word(p, c)]));
+    return Object.fromEntries(w.order.map(p => {
+      const alone = !has.some(q => q !== p), set = hand(p, c), twin = has.some(q => q !== p && key[q] === key[p]);
+      const auto = alone ? 20 : twin ? 5 : 10;
+      return [p, { word: word(p, c), alone, hand: set != null, pts: !word(p, c) ? 0 : set == null ? auto : set === 20 && !alone ? auto : set }];
+    }));
+  });
+  return { r, no: r + 1, l: rd.l, done, by: rd.by || null, cells, open: done ? w.order.filter(p => !(rd.f || []).includes(p)) : [], pts: p => done ? cells.reduce((s, c) => s + c[p].pts, 0) : null };
+}
+function lPlayers(live) {
+  const w = live.w, rounds = w.rounds.map((_, r) => lRound(w, r));
+  const list = w.order.map((id, i) => { const p = (live.players || []).find(x => x.id === id);
+    return { id, name: String((p && p.n) || (w.names || {})[id] || "Mitspieler"), color: S_COLORS[i % S_COLORS.length], total: rounds.reduce((s, rd) => s + (rd.pts(id) || 0), 0), past: [] }; });
+  list.forEach(p => { p.place = 1 + list.filter(o => o.total > p.total).length; });
+  const left = w.letters.length - rounds.length;
+  return { list, rounds, rd: rounds[rounds.length - 1], last: !left || rounds.length === w.len, any: rounds.some(x => x.done) };
+}
+const lTitle = (live, rd) => "Runde " + rd.no + (live.w.len ? " von " + Math.min(live.w.len, live.w.letters.length) : "");
+const lWinner = st => st.any ? pWinner(st.list, true) + "!" : "Partie beendet";
+
+/* ---- Parts for phone and big screen ---- */
+const lLetter = (l, small) => h("span", { class: "l-letter" + (small ? " is-small" : ""), "aria-label": "Buchstabe " + l }, l);
+/* Points for one word. 20 is locked while somebody else has points in this category */
+function lPick(rd, p, c, cat, asHost) {
+  const x = rd.cells[c][p.id], put = n => wMove({ t: "pts", r: rd.r, c, n }, asHost ? p.id : null);
+  openPick(cat, h("p", null, h("b", null, x.word), asHost ? " von " + p.name : ""),
+    h("div", { class: "k-keys", style: "--n:4" }, [0, 5, 10, 20].map(n => h("button", { "aria-pressed": x.pts === n ? "true" : "false", "aria-label": ptsLabel(n), disabled: n === 20 && !x.alone ? "" : null, onclick: () => put(n) }, n))),
+    x.alone ? null : h("p", { class: "note" }, "20 Punkte gehen nur, wenn sonst niemand in dieser Kategorie Punkte hat."),
+    x.hand ? h("button", { class: "btn btn-ghost", onclick: () => put(null) }, "Wieder automatisch werten") : null);
+}
+/* All answers of a round, one card for each category. act: may these points be changed? */
+function lReview(live, rd, list, meId, act) {
+  return h("div", { class: "l-grid" }, live.w.cats.map((cat, c) => h("section", { class: "l-cat", "data-c": c }, h("h3", null, cat), h("ul", null, list.map(p => {
+    const x = rd.cells[c][p.id], can = x.word && act && act(p);
+    const kids = [h("i", { class: "sc-dot", style: "background:" + p.color }), h("span", { class: "l-word" }, h("small", null, p.id === meId ? "Du" : p.name), h("b", { class: x.word ? (x.pts ? null : "is-out") : "is-none" }, x.word || "–")),
+      h("span", { class: "l-pts l-" + x.pts, title: x.hand ? "Von Hand geändert" : null }, x.pts, x.hand ? h("small", null, "✎") : null)];
+    return h("li", null, can ? h("button", { class: "l-row" + (p.id === meId ? " me" : ""), "data-p": p.id, onclick: () => act(p)(c, cat) }, kids) : h("div", { class: "l-row" + (p.id === meId ? " me" : ""), "data-p": p.id }, kids));
+  })))));
+}
+function lTable(live, st, open) {
+  return h("section", { class: "w-block" }, h("div", { class: "scroll" }, h("table", { class: "k-tab w-tab" },
+    h("thead", null, h("tr", null, h("th", { scope: "col" }, "Runde"), st.list.map(p => h("th", { scope: "col" }, h("i", { class: "sc-dot", style: "background:" + p.color }), " " + p.name)))),
+    h("tbody", null, st.rounds.filter(rd => rd.done).map(rd => h("tr", null, h("th", { scope: "row" }, open ? h("button", { class: "k-who", title: "Runde " + rd.no + " ansehen", onclick: () => open(rd) }, rd.no + ": " + rd.l) : rd.no + ": " + rd.l), st.list.map(p => h("td", null, rd.pts(p.id)))))),
+    h("tfoot", null, h("tr", null, h("th", { scope: "row" }, "Punkte"), st.list.map(p => h("td", null, p.total)))))),
+    open ? h("p", { class: "note" }, "Tipp auf eine Runde, um die Antworten nochmal zu sehen" + (live.phase === "ended" ? "." : " oder Punkte zu berichtigen.")) : null);
+}
+const lMissing = (rd, list) => { const l = rd.open.filter(id => id[0] === "p").map(id => list.find(p => p.id === id).name); return l.length ? h("p", { class: "note", role: "status" }, "Die letzten Wörter von " + listText(l) + " kommen noch an.") : null; };
+
+/* ---- Big screen ---- */
+function lSetup() {
+  let old = null; try { old = JSON.parse(localStorage.getItem(LS_SLF) || "null"); } catch (e) {}
+  return Object.assign({ cats: ["Stadt", "Land", "Fluss", "Vorname", "Tier", "Beruf"], own: [], letters: L_ABC.replace(/[QXY]/g, ""), len: 0 }, old || {});
+}
+function renderSlfLobby(g, back, del) {
+  const list = gamePlayers("lobby"), n = list.length, s = game.setup = game.setup || lSetup(), good = n >= L_MIN && n <= L_MAX && s.cats.length && s.letters;
+  const flip = c => { if (s.cats.includes(c)) s.cats = s.cats.filter(x => x !== c); else if (s.cats.length >= L_CATS) { toast("Mehr als " + L_CATS + " Kategorien gehen nicht."); return; } else s.cats.push(c); render(); };
+  const own = h("input", { class: "input", maxlength: "40", placeholder: "Eigene Kategorie", "aria-label": "Eigene Kategorie", style: "flex:1;min-width:0;width:auto" });
+  const add = () => {
+    const v = own.value.replace(/\s+/g, " ").trim(); if (!v) { own.focus(); return; }
+    const same = L_PRESET.concat(s.own).find(x => x.toLowerCase() === v.toLowerCase());
+    own.value = ""; own.blur();
+    if (same) { if (s.cats.includes(same)) toast("Die Kategorie ist schon dabei."); else flip(same); return; }
+    s.own.push(v); flip(v);
+  };
+  own.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+  const start = () => {
+    home.area = "games"; try { localStorage.setItem(LS_SLF, JSON.stringify({ cats: s.cats, own: s.own.filter(x => s.cats.includes(x)), letters: s.letters, len: s.len })); } catch (e) {}
+    wMove({ t: "start", order: list.map(p => p.id), cats: s.cats, letters: s.letters, len: s.len }); window.scrollTo(0, 0);
+  };
+  $("#app").replaceChildren(back, h("main", { class: "wrap stack" }, h("h1", { class: "h1" }, "Stadt, Land, Fluss"), joinBox(g),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, n ? "Dabei: " + n : "Mitspieler"),
+      n ? h("ul", { class: "team-list" }, list.map((p, i) => h("li", { class: "team-row", "data-p": p.id }, h("i", { class: "team-dot", style: "background:" + S_COLORS[i % S_COLORS.length] }), h("b", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, p.name),
+        h("button", { class: "icon-btn", "aria-label": p.name + " entfernen", onclick: () => removePlayer(g, p) }, icon("trash")))))
+        : h("p", { class: "muted" }, game.slow && !game.loaded ? "Die Mitspieler lassen sich gerade nicht laden. Prüfe die Internetverbindung." : "Noch niemand. Wer den Code scannt, erscheint hier.")),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Kategorien"), h("p", { class: "muted", role: "status" }, s.cats.length ? s.cats.length + " ausgewählt: " + s.cats.join(", ") : "Tipp an, was gespielt wird."),
+      h("div", { class: "l-chips" }, L_PRESET.concat(s.own).map(c => h("button", { class: "btn", "aria-pressed": s.cats.includes(c) ? "true" : "false", onclick: () => flip(c) }, c))),
+      h("div", { class: "row", style: "flex-wrap:nowrap" }, own, h("button", { class: "btn", onclick: add }, icon("plus"), "Dazu"))),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Buchstaben und Runden"),
+      h("label", { class: "field" }, h("span", null, "Anzahl der Runden"), h("select", { class: "input", onchange: e => { s.len = Number(e.target.value); render(); } }, [0, 3, 5, 8, 10, 12, 15, 20].map(x => h("option", { value: x, selected: x === s.len ? "" : null }, x ? x + " Runden" : "Offen, ihr hört auf, wann ihr wollt")))),
+      h("details", { open: game.abc ? "" : null, ontoggle: e => { if (e.target.isConnected) game.abc = e.target.open; } }, h("summary", null, "Buchstaben im Topf: " + s.letters.length), h("div", { class: "l-chips is-abc", style: "margin-top:12px" }, [...L_ABC].map(x => h("button", { class: "btn", "aria-pressed": s.letters.includes(x) ? "true" : "false",
+        onclick: e => { s.letters = [...L_ABC].filter(y => (y === x) !== s.letters.includes(y)).join(""); e.currentTarget.setAttribute("aria-pressed", s.letters.includes(x) ? "true" : "false"); e.currentTarget.closest("details").firstChild.textContent = "Buchstaben im Topf: " + s.letters.length; } }, x)))),
+      h("p", { class: "note" }, "Jeder Buchstabe kommt höchstens einmal dran.")),
+    h("button", { class: "btn btn-primary btn-big", disabled: good && !game.moving ? null : "", onclick: start }, icon("play"), "Partie starten"),
+    h("p", { class: "note" }, n < L_MIN ? "Es " + (L_MIN - n === 1 ? "fehlt noch 1 Person" : "fehlen noch 2 Personen") + "." : !s.cats.length ? "Wähl mindestens eine Kategorie." : "Mit dem Start kommt sofort der erste Buchstabe. Danach kann niemand mehr dazukommen."),
+    h("div", null, del)));
+}
+/* The host writes down the words of somebody without a phone */
+function lWords(live, rd, p) {
+  const v = live.w.cats.map((_, c) => rd.cells[c][p.id].word);
+  openPick("Wörter von " + p.name, h("p", { class: "muted" }, "Buchstabe " + rd.l + ". Punkte, die du für " + p.name + " von Hand geändert hast, werden dabei neu berechnet."),
+    live.w.cats.map((cat, c) => h("label", { class: "field" }, h("span", null, cat), h("input", { class: "input", value: v[c] || rd.l, maxlength: L_WORD, autocomplete: "off", spellcheck: "false", oninput: e => { v[c] = e.target.value; } }))),
+    h("button", { class: "btn btn-primary btn-big btn-wide", onclick: () => wMove({ t: "words", r: rd.r, a: v }, p.id) }, "Speichern"));
+}
+function renderSlfHost(g, back, del) {
+  const live = game.live;
+  if (!live) { $("#app").replaceChildren(back, h("main", { class: "wrap" }, h("p", { class: "muted" }, game.slow ? "Die Partie lässt sich gerade nicht laden. Prüfe die Internetverbindung." : "Partie wird geladen …"))); return; }
+  if (live.phase === "lobby") { renderSlfLobby(g, back, del); return; }
+  const st = lPlayers(live), { list, rd } = st, ended = live.phase === "ended", name = id => list.find(p => p.id === id).name;
+  if (wantAwake !== !ended) keepAwake(!ended);
+  const full = h("button", { class: "btn btn-ghost", onclick: toggleFs }, icon("full"), "Vollbild"), show = x => { game.look = x ? x.r : null; render(); window.scrollTo(0, 0); };
+  const edit = x => ended ? null : p => (c, cat) => lPick(x, p, c, cat, true);
+  const words = x => ended ? null : h("div", { class: "row" }, h("span", { class: "muted" }, "Wörter eintragen oder ändern:"), list.map(p => h("button", { class: "btn", disabled: busyAttr(), onclick: () => lWords(live, x, p) }, p.name)));
+  const hint = ended ? null : h("p", { class: "note" }, "Tipp auf ein Wort, um die Punkte zu ändern. ✎ heißt von Hand geändert.");
+  const old = game.look != null && st.rounds[game.look];
+  if (old && old.done) {
+    $("#app").replaceChildren(topBar("Zur Partie", () => show(null), full), h("main", { class: "wrap k-wide stack w-screen" }, h("div", { class: "l-head" }, lLetter(old.l, true), h("h1", { class: "h1" }, "Runde " + old.no)), lReview(live, old, list, null, edit(old)), hint, words(old)));
+    return;
+  }
+  const table = st.any ? lTable(live, st, show) : null;
+  if (ended) {
+    const next = () => { const n = newGame(null, "slf"); saveGame(Object.assign({}, home.games.find(x => x.id === g.id) || g, { phase: "ended", w: live.w, next: n.id }), () => tellOld(g.id)); };
+    $("#app").replaceChildren(topBar("Alle Spiele", goHome, full), h("main", { class: "wrap k-wide stack w-screen" }, h("h1", { class: "h1" }, lWinner(st)), st.any ? h("section", { class: "card" }, rankEl(list)) : null, table,
+      h("div", { class: "row" }, live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => openGame(live.next) }, "Zur neuen Partie") : h("button", { class: "btn btn-primary btn-big", onclick: next }, icon("plus"), "Neue Partie bei 0"),
+        h("button", { class: "btn", disabled: busyAttr(), onclick: () => wMove({ t: "reopen" }) }, "Partie nochmal öffnen"), del)));
+    return;
+  }
+  const end = twice("end", "Partie beenden", rd.done ? "Wirklich beenden?" : "Wirklich beenden? Die laufende Runde zählt nicht.", "", () => wMove({ t: "end" }));
+  const watch = h("details", { class: "card" }, h("summary", null, "QR-Code zum Zurückkommen und Zuschauen"), h("div", { style: "margin-top:12px" }, qrSvg(gameUrl(g.id, "slf"), 150, "QR-Code für die Partie Stadt, Land, Fluss")));
+  if (!rd.done) {
+    $("#app").replaceChildren(topBar("Alle Spiele", goHome, full), h("main", { class: "wrap k-wide stack w-screen" },
+      h("section", { class: "l-play" }, h("p", { class: "muted" }, lTitle(live, rd)), lLetter(rd.l), h("p", { class: "l-cats" }, live.w.cats.join(" · ")),
+        twice("stop", "Stopp", "Sicher? Dann ist für alle Schluss.", "btn-danger-solid btn-big", () => wMove({ t: "stop", r: rd.r }))),
+      st.rounds.length > 1 ? h("p", { class: "note" }, "Schon dran gewesen: " + st.rounds.slice(0, -1).map(x => x.l).join(", ")) : null, table, watch, h("div", { class: "row" }, end, del)));
+    return;
+  }
+  $("#app").replaceChildren(topBar("Alle Spiele", goHome, full), h("main", { class: "wrap k-wide stack w-screen" },
+    h("div", { class: "l-head" }, lLetter(rd.l, true), h("div", { style: "flex:1;min-width:0" }, h("h1", { class: "h1" }, lTitle(live, rd)), h("p", { class: "muted" }, rd.by ? name(rd.by) + " hat gestoppt." : "Gestoppt.")),
+      h("button", { class: "btn btn-primary btn-big", disabled: busyAttr(), onclick: () => wMove({ t: "next", r: rd.r }) }, icon("play"), st.last ? "Endstand anzeigen" : "Nächster Buchstabe")),
+    lMissing(rd, list), lReview(live, rd, list, null, edit(rd)), hint, words(rd), table, watch, h("div", { class: "row" }, st.last ? null : end, del)));
+}
+
+/* ---- Player's phone ---- */
+/* What is typed stays on the phone and is sent shortly after, so that nothing is missing when somebody else presses stop */
+const lKey = () => LS_SLF + "-" + game.id;
+function lStored() { if (game.fd === undefined) { try { game.fd = JSON.parse(localStorage.getItem(lKey()) || "null"); } catch (e) { game.fd = null; } } }
+function lDraft(live) {
+  const r = live.w.rounds.length - 1; lStored();
+  if (!game.fd || game.fd.r !== r) game.fd = { r, a: live.w.cats.map(() => "") };
+  return game.fd;
+}
+function lSave() {
+  const me = game, d = me.fd; try { localStorage.setItem(lKey(), JSON.stringify({ r: d.r, a: d.a })); } catch (e) {}
+  clearTimeout(me.fdTimer); me.fdTimer = setTimeout(() => lSend(me), 700);
+}
+async function lSend(me) {
+  clearTimeout(me.fdTimer);
+  const d = me.fd, a = d && JSON.stringify(d.a); if (game !== me || !d || d.over || d.sent === a) return;
+  if (d.busy) { me.fdTimer = setTimeout(() => lSend(me), 400); return; }
+  d.busy = true; let bad = null;
+  try { const x = await cloud.games.slf(me.id, devId, null, { t: "draft", r: d.r, a: d.a }); if (x && x.error) me.watch.refresh(); else d.sent = a; } catch (e) { bad = e; }
+  d.busy = false;
+  if (bad && bad.code === "unavailable") me.fdTimer = setTimeout(() => lSend(me), 2500);
+}
+/* After the stop every phone hands in once what is on the screen */
+async function lFinal(live) {
+  const me = game;
+  lStored();
+  const d = me.fd, rd = d && live.w.rounds[d.r];
+  if (!rd || rd.x == null || d.over) return;
+  d.over = true; clearTimeout(me.fdTimer);
+  if (!live.w.order.includes(live.me) || (rd.f || []).includes(live.me)) return;
+  for (let i = 0; i < 8 && game === me; i++) {
+    try {
+      const x = await cloud.games.slf(me.id, devId, null, { t: "final", r: d.r, a: d.a });
+      if (game !== me) return;
+      if (x && !x.error) { if ((x.v || 0) >= (me.live.v || 0)) me.live = x; tellRoom(); softRender(); }
+      return;
+    } catch (e) { if (e.code !== "unavailable") return; await new Promise(ok => setTimeout(ok, 2000)); }
+  }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && game && game.fd) lSend(game); });
+/* Changes when a round begins or ends. The screen has to follow then, even in the middle of a word */
+const lStage = live => live && live.kind === "slf" && live.w ? live.phase + live.w.rounds.length + (live.w.rounds[live.w.rounds.length - 1].x != null ? "x" : "") : "";
+function lWrite(live, rd) {
+  const d = lDraft(live), filled = () => d.a.filter(x => x.trim().length > 1).length, n = live.w.cats.length;
+  const stop = () => wMove({ t: "stop", r: rd.r, a: d.a });
+  const ask = () => { const left = n - filled(); openPick("Sicher?", h("p", null, (left ? (left === 1 ? "Bei dir ist noch 1 Feld leer. " : "Bei dir sind noch " + left + " Felder leer. ") : "") + "Mit dem Stopp ist für alle sofort Schluss."),
+    h("button", { class: "btn btn-danger-solid btn-big btn-wide", onclick: stop }, "Ja, stoppen"), h("button", { class: "btn btn-big btn-wide", onclick: closePick }, "Weiterschreiben")); };
+  const fields = live.w.cats.map((cat, c) => h("label", { class: "field l-field" }, h("span", null, cat), h("input", { class: "input", value: d.a[c] || rd.l, maxlength: L_WORD, autocomplete: "off", autocorrect: "off", autocapitalize: "words", spellcheck: "false", enterkeyhint: c < n - 1 ? "next" : "done",
+    onfocus: e => { const t = e.target; setTimeout(() => { if (document.activeElement === t && t.value.length < 2) t.setSelectionRange(9, 9); }, 0); },
+    oninput: e => { const v = lFix(e.target.value, rd.l); if (v !== e.target.value) { const at = e.target.selectionStart + v.length - e.target.value.length; e.target.value = v; e.target.setSelectionRange(Math.max(1, at), Math.max(1, at)); } d.a[c] = v; lSave(); },
+    onkeydown: e => { if (e.key !== "Enter") return; e.preventDefault(); const l = [...document.querySelectorAll(".l-field input")], x = l[l.indexOf(e.target) + 1]; if (x) x.focus(); else e.target.blur(); } })));
+  return [h("div", { class: "l-head" }, lLetter(rd.l, true), h("div", null, h("h1", { class: "h1" }, lTitle(live, rd)), h("p", { class: "muted" }, "Der erste Buchstabe steht schon da."))),
+    h("section", { class: "stack" }, fields), h("button", { class: "btn btn-danger-solid btn-big btn-wide l-stop", disabled: busyAttr(), onclick: ask }, "Stopp!")];
+}
+function renderSlfPlay(host) {
+  const live = game.live; lFinal(live);
+  const st = lPlayers(live), { list, rd } = st, me = list.find(p => p.id === live.me), main = h("main", { class: "wrap stack" }), name = id => list.find(p => p.id === id).name;
+  const table = () => st.any ? h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block"), lTable(live, st)) : "";
+  if (live.phase === "ended") {
+    main.append(h("h1", { class: "h1" }, !me || !st.any ? lWinner(st) : me.place === 1 ? "Gewonnen!" : "Platz " + me.place), me && st.any ? h("p", { class: "muted" }, lWinner(st)) : "",
+      live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => { location.hash = "slf-" + live.next; } }, "Zur neuen Partie") : "", st.any ? h("section", { class: "card" }, rankEl(list, me && me.id)) : "",
+      rd.done ? h("section", { class: "stack" }, h("h2", { class: "h2" }, "Letzte Runde: " + rd.l), lReview(live, rd, list, me && me.id)) : "", table());
+  } else if (!rd.done) {
+    if (me) main.append(...lWrite(live, rd));
+    else main.append(h("p", { class: "banner" }, "Diese Partie läuft schon. Du kannst hier zuschauen und bei der nächsten mitspielen."), h("div", { class: "l-head" }, lLetter(rd.l, true), h("h1", { class: "h1" }, lTitle(live, rd))), h("p", null, live.w.cats.join(", ")), table());
+  } else {
+    const mine = me && rd.by === me.id;
+    main.append(stripEl(list, me && me.id), h("div", { class: "l-head" }, lLetter(rd.l, true), h("div", null, h("h1", { class: "h1" }, me ? "+" + rd.pts(me.id) + " Punkte" : lTitle(live, rd)), h("p", { class: "muted" }, mine ? "Du hast gestoppt." : rd.by ? name(rd.by) + " hat gestoppt." : "Die Spielleitung hat gestoppt."))),
+      lMissing(rd, list) || "", me ? h("p", { class: "note" }, "Tipp auf dein Wort, um deine Punkte zu ändern, zum Beispiel auf 0, wenn es nicht gilt.") : "",
+      lReview(live, rd, list, me && me.id, p => me && p.id === me.id ? (c, cat) => lPick(rd, p, c, cat, false) : null),
+      !me ? "" : mine ? twice("next", st.last ? "Endstand anzeigen" : "Nächster Buchstabe", "Sind alle Punkte geklärt? Dann weiter", "btn-primary btn-big btn-wide", () => wMove({ t: "next", r: rd.r }))
+        : h("p", { class: "w-badge" }, (rd.by ? name(rd.by) + " oder die Spielleitung" : "Die Spielleitung") + (st.last ? " zeigt gleich den Endstand." : " startet den nächsten Buchstaben.")), table());
+  }
   const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
   $("#app").replaceChildren(topBar(null, null, h("span", { class: "row" }, me ? h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name) : null, host)), main);
   if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
