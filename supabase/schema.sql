@@ -188,13 +188,14 @@ create policy "Spielleiter verwaltet Bilder" on storage.objects for all to authe
   with check (bucket_id = 'bilder' and (select public.is_host()));
 
 -- ---------------------------------------------------------------------------
--- Spiele (Kniffel, Wizard, Phase 10, Skyjo Action und Doppelkopf). Unabhängig von den Quizzen.
---   games         eine Partie. data: kind ('kniffel' | 'wizard' | 'phase10' | 'skyjo' | 'doko'),
+-- Spiele (Kniffel, Wizard, Phase 10, Skyjo Action, Doppelkopf und Stadt, Land, Fluss). Unabhängig von den Quizzen.
+--   games         eine Partie. data: kind ('kniffel' | 'wizard' | 'phase10' | 'skyjo' | 'doko' | 'slf'),
 --                 rule (Kniffel: 'bonus' | 'max', Wizard: 'pm1' | 'frei', Phase 10: 'orig' | 'ten'),
 --                 phase ('lobby' | 'running' | 'ended'), createdAt, result (Endstand), next (ID der Folgepartie), w (alle außer Kniffel, siehe unten)
 --   game_players  ein Block je Mitspieler. data: n (Name), at (Anmeldung), s (Einträge)
+--                 d (Stadt, Land, Fluss: was gerade geschrieben wird, bleibt bis zum Stopp geheim)
 --                 s.r enthält die Punkte früherer Runden, die schreibt nur die App des Spielleiters
--- Handys rufen nur get_game, join_game, enter_game, wizard_move, phase10_move, skyjo_move und doko_move auf und schreiben ausschließlich eigene Einträge.
+-- Handys rufen nur get_game, join_game, enter_game, wizard_move, phase10_move, skyjo_move, doko_move und slf_move auf und schreiben ausschließlich eigene Einträge.
 -- ---------------------------------------------------------------------------
 create table if not exists public.games (
   id text primary key check (id ~ '^[A-Za-z0-9_-]{1,40}$'),
@@ -802,6 +803,156 @@ end $$;
 
 revoke execute on function public.doko_table(jsonb, integer), public.doko_entry_ok(jsonb, integer, jsonb), public.doko_move(text, text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.doko_move(text, text, text, jsonb) to anon, authenticated;
+
+-- Stadt, Land, Fluss. Der Spielstand steht in games.data.w und wird nur hier geändert:
+--   order    Mitspieler, names: Namen beim Start, cats: Kategorien, letters: Buchstaben im Topf, len: Zahl der Runden oder 0 für offenes Ende
+--   rounds   je Runde { l: Buchstabe }, nach dem Stopp dazu x: Zeitpunkt (Sekunden), by: wer gestoppt hat (null: Spielleiter),
+--            a: Mitspieler -> Wörter je Kategorie ('' ist leer), f: wessen Wörter vollständig angekommen sind,
+--            p: Mitspieler -> { Kategorie ab 0: 0 | 5 | 10 | 20 }, nur von Hand geänderte Punkte. Alles andere rechnet die App aus.
+-- Solange geschrieben wird, liegen die Wörter in game_players.data.d ({ r, a }). get_game gibt sie nicht heraus, niemand kann also spicken.
+-- 20 Punkte gehen nur, wenn sonst niemand in der Kategorie Punkte hat.
+-- p_move: { t, r, a, c, n }. t ist draft (Zwischenstand), final (endgültige Wörter kurz nach dem Stopp), stop, pts (n null: wieder automatisch), next,
+--   nur für den Spielleiter auch start, words (Wörter für jemanden eintragen), end, reopen. Antwort wie bei wizard_move.
+create or replace function public.slf_words(p_a jsonb, p_n integer) returns jsonb
+language sql immutable set search_path = '' as $$
+  -- der vorgegebene Buchstabe allein ist noch kein Wort
+  select jsonb_agg(case when length(s.t) < 2 then '' else s.t end order by s.i) from (
+    select i, left(btrim(regexp_replace(coalesce(case when jsonb_typeof(p_a) = 'array' then p_a ->> i end, ''), '[[:space:][:cntrl:]]+', ' ', 'g')), 40) as t
+    from generate_series(0, p_n - 1) i
+  ) s;
+$$;
+
+-- Hat jemand anderes in dieser Kategorie Punkte?
+create or replace function public.slf_others(p_rd jsonb, p_player text, p_c integer) returns boolean
+language sql immutable set search_path = '' as $$
+  select exists (select 1 from jsonb_each(coalesce(p_rd -> 'a', '{}')) e
+    where e.key <> p_player and coalesce(e.value ->> p_c, '') <> '' and coalesce((p_rd #>> array['p', e.key, p_c::text])::integer, 10) > 0);
+$$;
+
+create or replace function public.slf_move(p_game text, p_device text, p_player text, p_move jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  host boolean := public.is_host();
+  t text := p_move ->> 't';
+  g jsonb; w jsonb; rd jsonb; o jsonb;
+  pid text; ps text[]; cs text[]; ls text; l text; err text;
+  cnt integer; r integer; last integer; c integer; n integer;
+  now_s integer := floor(extract(epoch from clock_timestamp()));
+begin
+  if p_move is null or jsonb_typeof(p_move) <> 'object' or length(p_move::text) > 4000 or t is null
+     or coalesce(p_move ->> 'r', '0') !~ '^[0-9]{1,2}$' then
+    raise exception 'ungültiger Zug' using errcode = '22023';
+  end if;
+  if not host and (p_player is not null or t in ('start', 'words', 'end', 'reopen')) then
+    raise exception 'nur für den Spielleiter' using errcode = '42501';
+  end if;
+  pid := coalesce(p_player, public.game_player_id(p_game, p_device));
+  r := (p_move ->> 'r')::integer;
+
+  -- Zwischenstände ändern die Partie nicht. Sie warten auf einen gleichzeitigen Stopp und kommen dann zu spät
+  if t = 'draft' then
+    select data into g from public.games where id = p_game and data ->> 'kind' = 'slf' for share;
+    if not found then return null; end if;
+    w := g -> 'w';
+    if g ->> 'phase' <> 'running' or r is distinct from jsonb_array_length(w -> 'rounds') - 1 or w -> 'rounds' -> r ? 'x' then
+      return public.get_game(p_game, p_device) || '{"error":"stale"}';
+    end if;
+    if not w -> 'order' ? pid then raise exception 'spielt nicht mit' using errcode = '22023'; end if;
+    update public.game_players set data = data || jsonb_build_object('d', jsonb_build_object('r', r, 'a', public.slf_words(p_move -> 'a', jsonb_array_length(w -> 'cats'))))
+      where game_id = p_game and id = pid;
+    return public.get_game(p_game, p_device);
+  end if;
+
+  -- alle anderen Züge einer Partie nacheinander
+  select data into g from public.games where id = p_game and data ->> 'kind' = 'slf' for update;
+  if not found then return null; end if;
+  w := g -> 'w';
+
+  if t = 'start' then
+    if g ->> 'phase' <> 'lobby' then return public.get_game(p_game, p_device) || '{"error":"stale"}'; end if;
+    if jsonb_typeof(p_move -> 'order') is distinct from 'array' or jsonb_typeof(p_move -> 'cats') is distinct from 'array' then
+      raise exception 'ungültiger Start' using errcode = '22023';
+    end if;
+    ps := array(select jsonb_array_elements_text(p_move -> 'order'));
+    cs := array(select btrim(x) from jsonb_array_elements_text(p_move -> 'cats') with ordinality e(x, i) order by i);
+    ls := coalesce(p_move ->> 'letters', '');
+    cnt := cardinality(ps);
+    if cnt not between 2 and 20 or cnt <> (select count(*) from public.game_players p where p.game_id = p_game and p.id = any (ps))
+       or cardinality(cs) not between 1 and 12 or exists (select 1 from unnest(cs) x where x is null or length(x) not between 1 and 40)
+       or cardinality(cs) <> (select count(distinct lower(x)) from unnest(cs) x)
+       or ls !~ '^[A-Z]{1,26}$' or length(ls) <> (select count(distinct x) from regexp_split_to_table(ls, '') x)
+       or coalesce(p_move ->> 'len', '') !~ '^[0-9]{1,2}$' then
+      raise exception 'ungültiger Start' using errcode = '22023';
+    end if;
+    select x into l from regexp_split_to_table(ls, '') x order by random() limit 1;
+    g := g || jsonb_build_object('phase', 'running', 'w', jsonb_build_object(
+      'order', to_jsonb(ps), 'cats', to_jsonb(cs), 'letters', ls, 'len', (p_move ->> 'len')::integer, 'rounds', jsonb_build_array(jsonb_build_object('l', l)),
+      'names', (select jsonb_object_agg(p.id, p.data ->> 'n') from public.game_players p where p.game_id = p_game and p.id = any (ps))));
+  elsif t = 'reopen' then
+    if g ->> 'phase' <> 'ended' then return public.get_game(p_game, p_device) || '{"error":"stale"}'; end if;
+    g := g || '{"phase":"running"}';
+  else
+    -- wer mit dem Stopp zugleich beendet, soll trotzdem noch die letzten Wörter bekommen
+    if g ->> 'phase' <> 'running' and not (t = 'final' and g ->> 'phase' = 'ended') then return public.get_game(p_game, p_device) || '{"error":"stale"}'; end if;
+    last := jsonb_array_length(w -> 'rounds') - 1;
+    if t <> 'end' and (r is null or r > last or (r < last and t <> 'final' and not (host and t in ('words', 'pts')))) then
+      return public.get_game(p_game, p_device) || '{"error":"stale"}';
+    end if;
+    if not w -> 'order' ? pid and (not host or t in ('final', 'words', 'pts')) then raise exception 'spielt nicht mit' using errcode = '22023'; end if;
+    cnt := jsonb_array_length(w -> 'cats');
+    rd := w -> 'rounds' -> r;
+
+    if t = 'end' then
+      g := g || '{"phase":"ended"}';
+    elsif t = 'stop' then
+      if rd ? 'x' then err := 'stale';
+      else
+        select coalesce(jsonb_object_agg(p.id, case when (p.data #>> '{d,r}')::integer = r then public.slf_words(p.data #> '{d,a}', cnt) else public.slf_words(null, cnt) end), '{}')
+          into o from public.game_players p where p.game_id = p_game and w -> 'order' ? p.id;
+        rd := rd || jsonb_build_object('x', now_s, 'by', case when w -> 'order' ? pid then pid end, 'a', o, 'f', '[]'::jsonb, 'p', '{}'::jsonb);
+        if p_move ? 'a' and w -> 'order' ? pid then
+          rd := jsonb_set(jsonb_set(rd, array['a', pid], public.slf_words(p_move -> 'a', cnt)), '{f}', jsonb_build_array(pid));
+        end if;
+      end if;
+    elsif not rd ? 'x' then err := 'stale';
+    elsif t = 'final' then
+      -- einmal je Gerät und nur kurz nach dem Stopp
+      if rd -> 'f' ? pid or now_s - (rd ->> 'x')::integer > 20 then err := 'stale';
+      else rd := jsonb_set(jsonb_set(rd, array['a', pid], public.slf_words(p_move -> 'a', cnt)), '{f}', (rd -> 'f') || to_jsonb(pid)) #- array['p', pid]; end if;
+    elsif t = 'words' then
+      rd := jsonb_set(rd, array['a', pid], public.slf_words(p_move -> 'a', cnt)) #- array['p', pid];
+      if not rd -> 'f' ? pid then rd := jsonb_set(rd, '{f}', (rd -> 'f') || to_jsonb(pid)); end if;
+    elsif t = 'pts' then
+      if coalesce(p_move ->> 'c', '') !~ '^[0-9]{1,2}$' or (p_move ->> 'c')::integer >= cnt
+         or (p_move ->> 'n' is not null and p_move ->> 'n' not in ('0', '5', '10', '20')) then raise exception 'ungültige Punkte' using errcode = '22023'; end if;
+      c := (p_move ->> 'c')::integer;
+      n := (p_move ->> 'n')::integer;
+      if coalesce(rd #>> array['a', pid, c::text], '') = '' then err := 'empty';
+      elsif n = 20 and public.slf_others(rd, pid, c) then err := 'solo';
+      elsif n is null then rd := rd #- array['p', pid, c::text];
+      else rd := jsonb_set(rd, array['p', pid], coalesce(rd #> array['p', pid], '{}') || jsonb_build_object(c::text, n)); end if;
+    elsif t = 'next' then
+      -- weiter geht es durch den Spielleiter oder wer gestoppt hat
+      if not host and pid is distinct from rd ->> 'by' then err := 'turn';
+      else
+        select x into l from regexp_split_to_table(w ->> 'letters', '') x
+          where not exists (select 1 from jsonb_array_elements(w -> 'rounds') q where q ->> 'l' = x) order by random() limit 1;
+        if l is null or last + 1 = (w ->> 'len')::integer then g := g || '{"phase":"ended"}';
+        else w := jsonb_set(w, '{rounds}', (w -> 'rounds') || jsonb_build_array(jsonb_build_object('l', l))); end if;
+      end if;
+    else
+      raise exception 'unbekannter Zug' using errcode = '22023';
+    end if;
+    if err is not null then return public.get_game(p_game, p_device) || jsonb_build_object('error', err); end if;
+    if t not in ('end', 'next') then w := jsonb_set(w, array['rounds', r::text], rd); end if;
+    g := g || jsonb_build_object('w', w);
+  end if;
+  update public.games set data = g where id = p_game;
+  return public.get_game(p_game, p_device);
+end $$;
+
+revoke execute on function public.slf_words(jsonb, integer), public.slf_others(jsonb, text, integer), public.slf_move(text, text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.slf_move(text, text, text, jsonb) to anon, authenticated;
 
 do $$
 declare t text;
