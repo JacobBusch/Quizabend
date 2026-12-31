@@ -706,6 +706,27 @@ button.w-row:hover{background:var(--surface2)}
 .o-card b{font-family:var(--display);font-weight:800;font-size:1.7rem;line-height:1.1}
 .o-heads{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 2px;max-width:52px}
 .o-head,.o-head svg{display:block;width:15px;height:15px}
+/* Elfer raus!: the same calm look in warm brown with yellow, ivory cards and the four elevens */
+:root.elf:root{
+  --bg:#231B14; --surface:#31271D; --surface2:#413427; --ink:#F4EDE1; --muted:#C2B09A; --line:#564635;
+  --accent:#F0C55A; --accent-ink:#2A1E0C; --ok:#93D09A; --ok-bg:#2A3A28; --warn:#EFB382; --warn-bg:#43301F;
+  --danger:#F59A8C; --stage:#31271D;
+}
+.elf .s-seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.e-head{display:flex;align-items:center;gap:20px}
+.e-cards{flex:none;display:flex;padding:4px 0}
+.e-cards i{width:32px;height:44px;border-radius:6px;display:grid;place-items:center start;padding-left:4px;background:#F6EFDF;border:1px solid #2A1E0C;color:var(--k);font:800 .95rem/1 var(--display)}
+.e-cards i+i{margin-left:-11px}
+.e-cards .is-r{--k:#C23B30;transform:rotate(-9deg)}
+.e-cards .is-y{--k:#A87400;transform:rotate(-3deg) translateY(-2px)}
+.e-cards .is-g{--k:#2E7D42;transform:rotate(3deg) translateY(-2px)}
+.e-cards .is-b{--k:#2D62B3;transform:rotate(9deg)}
+.e-c{--k:#F1E7D3;--ki:#2A1E0C}
+.s-pad .e-c{position:relative;min-height:52px}
+.s-pad .e-c.is-on{--k:var(--accent)}
+.s-pad .e-c small{position:absolute;right:5px;top:3px;font:700 .8rem/1 var(--body)}
+.p-state.e-plus{color:var(--ink)}
+@media (max-width:700px){.elf .p-ph{display:none}.elf .pl-team{max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 /* Doppelkopf: the same calm look in dark wine red with ivory */
 :root.doko:root{
   --bg:#231719; --surface:#312023; --surface2:#412C30; --ink:#F3EBE2; --muted:#C0A9A8; --line:#543A3F;
@@ -791,7 +812,7 @@ details>summary{cursor:pointer;font-weight:700}
 <script src="lib/qrcode.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
-<script src="cloud.js?v=12"></script>
+<script src="cloud.js?v=13"></script>
 <script>
 (() => {
 "use strict";
@@ -1314,9 +1335,10 @@ const gameKind = () => view.name === "game" ? (home.games.find(g => g.id === vie
   : view.name === "gameplay" ? (game && game.live ? game.live.kind : (/^#(\w+)-/.exec(location.hash) || [])[1]) : null;
 function render() {
   pendingRender = false;
-  document.documentElement.classList.toggle("wiz", ["wizard", "phase10", "skyjo", "doko", "slf", "nimmt"].includes(gameKind()));
+  document.documentElement.classList.toggle("wiz", ["wizard", "phase10", "skyjo", "elfer", "doko", "slf", "nimmt"].includes(gameKind()));
   document.documentElement.classList.toggle("p10", gameKind() === "phase10");
   document.documentElement.classList.toggle("sky", gameKind() === "skyjo");
+  document.documentElement.classList.toggle("elf", gameKind() === "elfer");
   document.documentElement.classList.toggle("doko", gameKind() === "doko");
   document.documentElement.classList.toggle("slf", gameKind() === "slf");
   document.documentElement.classList.toggle("nimmt", gameKind() === "nimmt");
@@ -1349,7 +1371,7 @@ function showProblem(text) {
 }
 const joinId = () => { const m = /^#mitspielen(?:-([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ""); return m ? m[1] || "" : null; };
 const remoteId = () => { const m = /^#leiter-([a-f0-9]{32})$/.exec(location.hash || ""); return m ? m[1] : null; };
-const gameId = () => { const m = /^#(?:kniffel|wizard|phase10|skyjo|doko|slf|nimmt)-([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ""); return m ? m[1] : null; };
+const gameId = () => { const m = /^#(?:kniffel|wizard|phase10|skyjo|elfer|doko|slf|nimmt)-([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ""); return m ? m[1] : null; };
 async function boot() {
   if (!cloud) { showProblem("Die App ist noch nicht mit der Datenbank verbunden."); return; }
   const secret = remoteId();
@@ -1638,7 +1660,7 @@ const dieIcon = n => h("span", { style: "display:inline-flex", "aria-hidden": "t
   + DOTS[n].map(d => '<circle cx="' + (7.5 + d % 3 * 6.5) + '" cy="' + (7.5 + Math.floor(d / 3) * 6.5) + '" r="2.4" fill="currentColor"/>').join("") + "</svg>" });
 
 let game = null;
-const GAMES = { kniffel: "Kniffel", wizard: "Wizard", phase10: "Phase 10", skyjo: "Skyjo Action", doko: "Doppelkopf", slf: "Stadt, Land, Fluss", nimmt: "6 nimmt!" };
+const GAMES = { kniffel: "Kniffel", wizard: "Wizard", phase10: "Phase 10", skyjo: "Skyjo Action", elfer: "Elfer raus!", doko: "Doppelkopf", slf: "Stadt, Land, Fluss", nimmt: "6 nimmt!" };
 const gameUrl = (id, kind) => location.origin + location.pathname + "#" + (kind || "kniffel") + "-" + id;
 const gameUnsaved = () => !!game && game.host && [...game.entries.values()].some(e => Object.keys(e.pend).length);
 const pendKey = id => "quizabend-kniffel-" + id, LS_NAME = "quizabend-name";
@@ -1797,6 +1819,7 @@ function renderGames() {
     if (g.kind === "wizard") { const l = g.phase === "ended" && g.w ? wPlayers({ w: g.w }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
     if (g.kind === "phase10") { const l = g.phase === "ended" && g.w ? pPlayers({ w: g.w, rule: g.rule }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
     if (g.kind === "skyjo") { const l = g.phase === "ended" && g.w ? sPlayers({ w: g.w }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + sPts(l[0].total) + ")" : ""; }
+    if (g.kind === "elfer") { const l = g.phase === "ended" && g.w && g.w.rounds.some((_, r) => eRound(g.w, r).done) ? ePlayers({ w: g.w }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
     if (g.kind === "doko") { const d = g.phase === "ended" && g.w ? dPlayers({ w: g.w }) : null, l = d && d.games.some(x => x.done) ? d.list.filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
     if (g.kind === "slf") { const x = g.phase === "ended" && g.w ? lPlayers({ w: g.w }) : null, l = x && x.any ? x.list.filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
     if (g.kind === "nimmt") { const l = g.phase === "ended" && g.w ? oxPlayers({ w: g.w }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + oxPts(l[0].total) + ")" : ""; }
@@ -1850,12 +1873,13 @@ function renderGameHost() {
   const g = home.games.find(x => x.id === view.id), app = $("#app"), back = topBar("Alle Spiele", goHome);
   if (!g) { app.replaceChildren(back, h("main", { class: "wrap" }, h("p", { class: "muted" }, home.gamesState === "loading" ? "Partie wird geladen …" : "Diese Partie gibt es nicht mehr."))); return; }
   const list = gamePlayers(g.phase), set = o => { game.ask = null; saveGame(Object.assign({}, g, o)); render(); };
-  if (!["wizard", "phase10", "skyjo", "doko", "slf", "nimmt"].includes(g.kind) && wantAwake !== (g.phase === "running")) keepAwake(g.phase === "running");
+  if (!["wizard", "phase10", "skyjo", "elfer", "doko", "slf", "nimmt"].includes(g.kind) && wantAwake !== (g.phase === "running")) keepAwake(g.phase === "running");
   const late = [...game.entries.values()].some(e => e.failed && Object.keys(e.pend).length) ? h("p", { class: "banner", role: "status" }, "Gerade keine Verbindung. Deine Einträge werden übertragen, sobald sie wieder da ist.") : null;
   const del = twice("del", "Partie löschen", "Wirklich löschen?", "btn-ghost btn-danger", () => { queueWrite("game:" + g.id, () => store.delGame(g.id)); home.games = home.games.filter(x => x.id !== g.id); goHome(); });
   if (g.kind === "wizard") { renderWizHost(g, back, del); return; }
   if (g.kind === "phase10") { renderP10Host(g, back, del); return; }
   if (g.kind === "skyjo") { renderSkyHost(g, back, del); return; }
+  if (g.kind === "elfer") { renderElfHost(g, back, del); return; }
   if (g.kind === "doko") { renderDokoHost(g, back, del); return; }
   if (g.kind === "slf") { renderSlfHost(g, back, del); return; }
   if (g.kind === "nimmt") { renderOxHost(g, back, del); return; }
@@ -1951,6 +1975,7 @@ function renderGamePlay() {
   if (live.kind === "wizard" && live.w) { renderWizPlay(host); return; }
   if (live.kind === "phase10" && live.w) { renderP10Play(host); return; }
   if (live.kind === "skyjo" && live.w) { renderSkyPlay(host); return; }
+  if (live.kind === "elfer" && live.w) { renderElfPlay(host); return; }
   if (live.kind === "doko" && live.w) { renderDokoPlay(host); return; }
   if (live.kind === "slf" && live.w) { renderSlfPlay(host); return; }
   if (live.kind === "nimmt" && live.w) { renderOxPlay(host); return; }
@@ -2016,7 +2041,7 @@ async function wMove(move, pid) {
   const me = game; if (!me || me.moving) return false;
   me.moving = true; me.ask = null; closePick(); render();
   let d = null, bad = null;
-  try { d = await cloud.games[me.live && ["phase10", "skyjo", "doko", "slf", "nimmt"].includes(me.live.kind) ? me.live.kind : "wizard"](me.id, devId, pid || null, move); } catch (e) { bad = e; }
+  try { d = await cloud.games[me.live && ["phase10", "skyjo", "elfer", "doko", "slf", "nimmt"].includes(me.live.kind) ? me.live.kind : "wizard"](me.id, devId, pid || null, move); } catch (e) { bad = e; }
   me.moving = false;
   if (game !== me) return false;
   const err = d && d.error;
@@ -2802,6 +2827,198 @@ function renderOxPlay(host) {
     main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, rd.done ? "Zwischenstand" : "Alle Mitspieler"), oxTableau(live, list, rd, me && me.id)));
   }
   main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block"), oxTable(live, list)));
+  const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
+  $("#app").replaceChildren(topBar(null, null, h("span", { class: "row" }, me ? h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name) : null, host)), main);
+  if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
+}
+
+/* ---------- Games: Elfer raus! ---------- */
+/* The cards are on the table. Whoever gets rid of all cards first ends the round with 0 points, the others add up the numbers
+   left in their hand. The state is games.data.w, changed by elfer_move alone (see schema.sql). Few points are good.
+   The game ends after w.len rounds, or when the host ends it if w.len is null. */
+const E_MIN = 2, E_MAX = 6, E_HIGH = 840, E_DEAL = { 2: 20, 3: 20, 4: 15, 5: 12, 6: 10 }, E_COPIES = 4;
+const ePlus = n => n ? "+" + n : "0";
+const eWon = n => n ? (n === 1 ? "1 Runde" : n + " Runden") + " gewonnen" : "noch keine Runde gewonnen";
+function eRound(w, r) {
+  const rd = w.rounds[r] || {}, e = rd.e || {}, x = rd.x || null, missing = w.order.filter(p => e[p] == null);
+  return { r, no: r + 1, e, x, missing, done: !!x && !missing.length, any: w.order.some(p => p !== x && e[p] != null) };
+}
+function ePlayers(live) {
+  const w = live.w, rounds = w.rounds.map((_, r) => eRound(w, r));
+  const list = w.order.map((id, i) => {
+    const p = (live.players || []).find(x => x.id === id); let total = 0;
+    const hist = rounds.map(rd => rd.done ? { pts: rd.e[id], total: total += rd.e[id], won: rd.x === id } : null), own = hist.filter(Boolean);
+    return { id, name: String((p && p.n) || (w.names || {})[id] || "Mitspieler"), color: COLORS[i % COLORS.length], hist, total, past: [], sub: own.length ? "zuletzt " + ePlus(own[own.length - 1].pts) : "", won: own.filter(x => x.won).length };
+  });
+  list.forEach(p => { p.place = 1 + list.filter(o => o.total < p.total).length; });
+  return list;
+}
+function eState(live) {
+  const w = live.w, rd = eRound(w, w.rounds.length - 1), over = w.len ? rd.done && rd.no >= w.len : live.phase === "ended" && w.rounds.some((_, r) => eRound(w, r).done);
+  return { rd, over, go: over ? "Endstand anzeigen" : "Runde " + (rd.no + 1) + " starten" };
+}
+const eTitle = (live, rd) => "Runde " + rd.no + (live.w.len ? " von " + live.w.len : "");
+/* The four elevens, the sign of this game */
+const eCards = () => h("span", { class: "e-cards", "aria-hidden": "true" }, ["r", "y", "g", "b"].map(c => h("i", { class: "is-" + c }, "11")));
+const eHead = (title, sub) => h("div", { class: "e-head" }, eCards(), h("div", null, h("h1", { class: "h1" }, title), sub ? h("p", { class: "muted" }, sub) : null));
+
+/* ---- Parts for phone and big screen ---- */
+/* What is chosen until it is confirmed: mode cards (c: numbers) or sum (d: digits) */
+const eDraft = n => ({ mode: n == null ? game.eMode || "cards" : "sum", c: [], d: n == null ? "" : String(n) });
+const eValue = st => st.mode === "cards" ? st.c.reduce((a, b) => a + b, 0) : Number(st.d || 0);
+function eForm(st, save) {
+  const box = h("div", { class: "stack" });
+  const draw = focus => {
+    const val = eValue(st), cards = st.mode === "cards";
+    const key = (label, text, cls, off, act) => h("button", { class: cls, "aria-label": label, disabled: off ? "" : null, onclick: () => { act(); draw(label); } }, text);
+    const mode = (m, label) => h("button", { "aria-pressed": st.mode === m ? "true" : "false", "aria-label": label, onclick: () => { st.mode = game.eMode = m; draw(label); } }, label);
+    const digit = d => key("Ziffer " + d, d, null, Number(st.d + d) > E_HIGH || (!st.d && !d), () => { st.d += d; });
+    box.replaceChildren(...[
+      h("div", { class: "seg s-seg", role: "group", "aria-label": "Art der Eingabe" }, mode("cards", "Karten antippen"), mode("sum", "Summe eintippen")),
+      cards ? [
+        h("div", { class: "s-hand" }, st.c.length ? st.c.map((n, i) => key(n + " entfernen, Karte " + (i + 1), n, "e-c", false, () => { st.c.splice(i, 1); })) : h("p", { class: "note" }, "Tipp jede Zahl an, die du noch auf der Hand hast. Die Farbe ist egal.")),
+        h("div", { class: "s-pad" }, Array.from({ length: 20 }, (_, i) => i + 1).map(n => { const k = st.c.filter(x => x === n).length;
+          return key("Karte " + n, [n, k ? h("small", null, "×" + k) : null], "e-c" + (k ? " is-on" : ""), k >= E_COPIES, () => { st.c.push(n); st.c.sort((a, b) => a - b); }); })),
+        h("div", { class: "p-sum" }, h("span", null, cardsLabel(st.c.length)), h("span", { class: "p-big", "aria-live": "polite" }, ptsLabel(val)))]
+      : [h("p", { class: "s-out", "aria-live": "polite" }, st.d || "0"),
+        h("div", { class: "s-pad is-num" }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit), h("span"), digit(0), key("Letzte Ziffer löschen", "⌫", null, !st.d, () => { st.d = st.d.slice(0, -1); }))],
+      h("button", { class: "btn btn-big btn-wide" + (val ? " btn-primary" : ""), "aria-label": ptsLabel(val) + " bestätigen", disabled: game.moving || !val ? "" : null, onclick: () => save(val) },
+        val ? ptsLabel(val) + " bestätigen" : cards ? "Erst die Karten antippen" : "Erst die Summe eintippen")].flat().filter(Boolean));
+    const f = focus && [...box.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === focus);
+    if (f && !f.disabled) f.focus();
+  };
+  draw(); return box;
+}
+/* Everyone by place, with a mark for every round won. The points of a round stay hidden until all are in */
+function eTableau(live, list, rd, meId, act) {
+  const n = live.w.len || live.w.rounds.length, low = Math.min(...list.map(p => p.total)), begun = live.w.rounds.length > 1 || rd.done;
+  return h("ol", { class: "w-list s-hide" }, byPlace(list).map(p => {
+    const x = p.hist[rd.r], out = rd.x === p.id, behind = p.total - low;
+    const state = rd.done ? ePlus(x.pts) : out ? "alle Karten los" : rd.e[p.id] != null ? "eingetragen" : rd.x ? "zählt noch" : "";
+    const kids = [h("span", { class: "p-who" }, h("span", { class: "w-name" }, h("b", null, p.name), h("small", null, begun ? "Platz " + p.place + (behind ? ", " + behind + " zurück" : "") : ""))),
+      h("span", { class: "p-ph" }, h("small", null, eWon(p.won)), h("div", { class: "p-steps", style: "--n:" + n, "aria-hidden": "true" }, Array.from({ length: n }, (_, i) => h("i", { class: p.hist[i] && p.hist[i].won ? "is-done" : i === rd.r && !rd.done ? "is-now" : null })))),
+      h("span", { class: "p-state" + (out || rd.e[p.id] != null ? " is-ok" : "") + (rd.done && !out ? " e-plus" : "") }, state), h("span", { class: "p-total" }, p.total)];
+    const cls = "w-row" + (p.id === meId ? " me" : "");
+    return h("li", { style: "--c:" + p.color }, act ? h("button", { class: cls, "data-p": p.id, onclick: () => act(p) }, kids) : h("div", { class: cls, "data-p": p.id }, kids));
+  }));
+}
+function eTable(live, list, edit) {
+  const rounds = live.w.rounds.map((_, r) => eRound(live.w, r));
+  return h("section", { class: "w-block" }, h("div", { class: "scroll" }, h("table", { class: "k-tab w-tab" },
+    h("thead", null, h("tr", null, h("th", { scope: "col" }, "Runde"), list.map(p => h("th", { scope: "col" }, h("i", { class: "sc-dot", style: "background:" + p.color }), " " + p.name)))),
+    h("tbody", null, rounds.map(rd => h("tr", { class: rd.done ? null : "w-cur" }, h("th", { scope: "row" }, edit && rd.done ? h("button", { class: "k-who", title: "Runde " + rd.no + " berichtigen", onclick: () => edit(rd) }, rd.no) : rd.no),
+      list.map(p => { const x = p.hist[rd.r]; return h("td", { class: x && x.won ? "w-hit" : null }, x ? [h("small", null, ePlus(x.pts)), h("b", null, x.total)] : null); })))),
+    h("tfoot", null, h("tr", null, h("th", { scope: "row" }, "Punkte"), list.map(p => h("td", null, p.total)))))),
+    h("p", { class: "note" }, "Minuspunkte der Runde, daneben der Gesamtstand. Wenige sind gut. Grün: Runde gewonnen." + (edit ? " Tipp auf eine Rundenzahl, um eine gewertete Runde zu berichtigen." : "")));
+}
+const eRank = (list, meId) => h("ol", { class: "w-list" }, byPlace(list).map(p => h("li", { style: "--c:" + p.color }, h("div", { class: "w-row" + (p.id === meId ? " me" : "") },
+  h("span", { class: "w-name" }, h("b", null, p.place + ". " + p.name), h("small", null, eWon(p.won).replace("noch ", ""))), h("span", { class: "p-total" }, p.total)))));
+const eClose = (rd, id) => wMove({ t: "close", r: rd.r, p: id, was: rd.x });
+/* Who is out of cards? For someone without a phone, or to correct a wrong tap */
+const eAskCloser = (rd, list) => openPick("Wer ist alle Karten los?", h("p", { class: "muted" }, "Damit ist die Runde zu Ende, und alle anderen zählen ihre Karten."),
+  h("div", { class: "p-choice" }, list.map(p => h("button", { class: "btn btn-big", "aria-pressed": rd.x === p.id ? "true" : "false", onclick: () => rd.x === p.id ? closePick() : eClose(rd, p.id) }, p.name))),
+  rd.x && !rd.any ? h("button", { class: "btn btn-ghost btn-danger", onclick: () => eClose(rd, null) }, "Niemand, die Runde läuft noch") : null);
+
+/* ---- Big screen ---- */
+function renderElfLobby(g, back, del) {
+  const list = gamePlayers("lobby"), n = list.length, good = n >= E_MIN && n <= E_MAX, s = game.setup = game.setup || { len: 5 };
+  $("#app").replaceChildren(back, h("main", { class: "wrap stack" }, eHead("Neue Partie Elfer raus!"), joinBox(g),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, n ? "Dabei: " + n : "Mitspieler"),
+      n ? h("ul", { class: "team-list" }, list.map(p => h("li", { class: "team-row", "data-p": p.id }, h("i", { class: "team-dot", style: "background:" + p.color }), h("b", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, p.name),
+        h("button", { class: "icon-btn", "aria-label": p.name + " entfernen", onclick: () => removePlayer(g, p) }, icon("trash")))))
+        : h("p", { class: "muted" }, game.slow && !game.loaded ? "Die Mitspieler lassen sich gerade nicht laden. Prüfe die Internetverbindung." : "Noch niemand. Wer den Code scannt, erscheint hier.")),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Regeln"),
+      h("label", { class: "field" }, h("span", null, "So viele Runden spielt ihr"), h("select", { class: "input", onchange: e => { s.len = Number(e.target.value) || null; render(); } },
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 0].map(x => h("option", { value: x, selected: x === (s.len || 0) ? "" : null }, x ? x + (x === 1 ? " Runde" : " Runden") : "Offen, ich beende die Partie selbst")))),
+      h("p", { class: "note" }, "Wer zuerst alle Karten los ist, gewinnt die Runde und bekommt 0 Punkte. Alle anderen zählen die Zahlen auf ihren Handkarten zusammen, das sind Minuspunkte. Am Ende gewinnt, wer die wenigsten hat.")),
+    h("button", { class: "btn btn-primary btn-big", disabled: good && !game.moving ? null : "", onclick: () => { home.area = "games"; wMove({ t: "start", order: list.map(p => p.id), len: s.len }); window.scrollTo(0, 0); } }, icon("play"), "Partie starten"),
+    h("p", { class: "note" }, n > E_MAX ? "Elfer raus! geht mit höchstens 6 Personen. Entferne " + (n - E_MAX) + "." : n < E_MIN ? "Elfer raus! geht mit 2 bis 6 Personen. Es " + (E_MIN - n === 1 ? "fehlt noch 1." : "fehlen noch 2.")
+      : "Jeder bekommt " + E_DEAL[n] + " Karten. Nach dem Start kann niemand mehr dazukommen."),
+    h("div", null, del)));
+}
+/* The host enters for someone, for example without a phone */
+function eHostPick(rd, p) {
+  if (rd.x === p.id) { openPick(p.name, h("p", { class: "muted" }, p.name + " ist alle Karten los und bekommt 0 Punkte.")); return; }
+  if (!rd.x) { openPick(p.name, h("p", { class: "muted" }, "Hat " + p.name + " keine Karten mehr? Dann ist die Runde zu Ende, und alle anderen zählen ihre Karten."), h("button", { class: "btn btn-primary btn-big", onclick: () => eClose(rd, p.id) }, p.name + " ist alle Karten los")); return; }
+  const put = n => wMove({ t: "enter", r: rd.r, n }, p.id);
+  openPick(p.name, eForm(eDraft(rd.e[p.id]), put), rd.e[p.id] != null ? h("button", { class: "btn btn-ghost btn-danger", onclick: () => put(null) }, icon("trash"), "Eintrag leeren") : null);
+}
+/* Correct a finished round */
+function eEdit(rd, list) {
+  const v = Object.assign({}, rd.e), msg = h("p", { class: "note", role: "status" }), fields = {}; let x = rd.x;
+  const read = t => { const s = String(t).trim(); return /^\d{1,3}$/.test(s) && Number(s) >= 1 && Number(s) <= E_HIGH ? Number(s) : null; };
+  const ok = h("button", { class: "btn btn-primary btn-big btn-wide", onclick: () => wMove({ t: "edit", r: rd.r, x, e: Object.assign({}, v, { [x]: 0 }) }) }, "Runde speichern");
+  const check = () => {
+    list.forEach(p => { const f = fields[p.id], out = p.id === x; f.disabled = out; if (out) f.value = "0"; else if (f.value === "0") f.value = ""; v[p.id] = read(f.value); });
+    const bad = list.find(p => p.id !== x && v[p.id] == null); ok.disabled = !!bad; msg.textContent = bad ? "Bei " + bad.name + " fehlt eine Zahl von 1 bis " + E_HIGH + "." : "Wer alle Karten los war, bekommt 0 Punkte.";
+  };
+  openPick("Runde " + rd.no + " berichtigen", h("label", { class: "field" }, h("span", null, "Alle Karten los war"), h("select", { class: "input", onchange: e => { x = e.target.value; check(); } }, list.map(p => h("option", { value: p.id, selected: p.id === x ? "" : null }, p.name)))),
+    h("div", { class: "s-edit" }, list.map(p => [h("b", null, p.name), fields[p.id] = h("input", { class: "input", value: rd.e[p.id], maxlength: "3", inputmode: "numeric", autocomplete: "off", "aria-label": "Punkte von " + p.name, oninput: check })])), msg, ok);
+  check();
+}
+function renderElfHost(g, back, del) {
+  const live = game.live;
+  if (!live) { $("#app").replaceChildren(back, h("main", { class: "wrap" }, h("p", { class: "muted" }, game.slow ? "Die Partie lässt sich gerade nicht laden. Prüfe die Internetverbindung." : "Partie wird geladen …"))); return; }
+  if (live.phase === "lobby") { renderElfLobby(g, back, del); return; }
+  const list = ePlayers(live), st = eState(live), rd = st.rd, ended = live.phase === "ended", name = id => list.find(p => p.id === id).name;
+  if (wantAwake !== !ended) keepAwake(!ended);
+  const full = h("button", { class: "btn btn-ghost", onclick: toggleFs }, icon("full"), "Vollbild"), block = eTable(live, list, ended ? null : r => eEdit(r, list));
+  if (ended) {
+    const next = () => { const n = newGame(null, "elfer"); saveGame(Object.assign({}, home.games.find(x => x.id === g.id) || g, { phase: "ended", w: live.w, next: n.id }), () => tellOld(g.id)); };
+    $("#app").replaceChildren(topBar("Alle Spiele", goHome, full), h("main", { class: "wrap k-wide stack w-screen" }, eHead(pWinner(list, st.over) + "!"),
+      h("div", { class: "w-cols" }, eRank(list), block),
+      h("div", { class: "row" }, live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => openGame(live.next) }, "Zur neuen Partie") : h("button", { class: "btn btn-primary btn-big", onclick: next }, icon("plus"), "Neue Partie bei 0"),
+        h("button", { class: "btn", disabled: busyAttr(), onclick: () => wMove({ t: "reopen" }) }, "Partie nochmal öffnen"), del)));
+    return;
+  }
+  const status = st.over ? pWinner(list, true) + "!" : rd.x ? [h("b", null, name(rd.x)), rd.done ? " gewinnt die Runde" : " ist alle Karten los"] : "Die rote 11 fängt an";
+  const right = rd.done ? "" : rd.x ? list.length - rd.missing.length - 1 + " von " + (list.length - 1) + " eingetragen" : E_DEAL[list.length] + " Karten für jeden";
+  const open = !live.w.len, idle = open && live.w.rounds.length > 1 && !rd.x;
+  $("#app").replaceChildren(topBar("Alle Spiele", goHome, full), h("main", { class: "wrap k-wide stack w-screen" },
+    h("div", { class: "w-cols" }, h("section", { class: "stack" }, eHead(eTitle(live, rd)), h("div", { class: "w-status", role: "status" }, h("span", null, status), h("span", { class: "w-sum" }, right)),
+      eTableau(live, list, rd, null, p => eHostPick(rd, p)),
+      rd.done ? h("div", { class: "row" }, h("button", { class: "btn btn-primary btn-big", disabled: busyAttr(), onclick: () => wMove({ t: "next", r: rd.r }) }, icon("play"), st.go)) : null,
+      rd.x && !rd.done ? h("div", { class: "row" }, h("button", { class: "btn", disabled: busyAttr(), onclick: () => eAskCloser(rd, list) }, "Jemand anderes ist alle Karten los")) : null), block),
+    h("p", { class: "note" }, rd.x ? "Tipp auf einen Namen, um für jemanden einzutragen." : "Ist jemand ohne Handy alle Karten los, tipp auf den Namen."),
+    h("details", { class: "card" }, h("summary", null, "QR-Code zum Zuschauen"), h("div", { style: "margin-top:12px" }, qrSvg(gameUrl(g.id, "elfer"), 150, "QR-Code für die Partie Elfer raus!"))),
+    h("div", { class: "row" }, st.over ? null : twice("end", open ? "Partie beenden" : "Partie vorzeitig beenden", rd.done || idle ? "Wirklich beenden?" : "Wirklich beenden? Die laufende Runde zählt nicht.", "", () => wMove({ t: "end" })), del)));
+}
+
+/* ---- Player's phone ---- */
+function eTurn(live, st, me, list) {
+  const rd = st.rd, name = id => list.find(p => p.id === id).name, n = rd.e[me.id], mine = rd.x === me.id;
+  const save = async v => { const g = game; if (await wMove({ t: "enter", r: rd.r, n: v })) { if (g.ef) g.ef.open = false; render(); window.scrollTo(0, 0); } };
+  if (game.ef && game.ef.r !== rd.r) game.ef = null;
+  if (!rd.x) return [
+    h("section", { class: "card stack w-turn" }, h("h2", { class: "h2" }, "Die rote 11 fängt an"), h("p", { class: "muted" }, E_DEAL[list.length] + " Karten für jeden. Hat niemand die rote 11, fängt die gelbe an, dann die grüne, dann die blaue.")),
+    twice("close", "Ich bin alle Karten los", "Wirklich? Dann ist die Runde zu Ende.", "btn-primary btn-big btn-wide", () => eClose(rd, me.id)),
+    h("button", { class: "btn btn-ghost btn-wide", disabled: busyAttr(), onclick: () => eAskCloser(rd, list) }, "Jemand ohne Handy ist alle Karten los")];
+  const other = rd.done ? null : h("button", { class: "btn btn-ghost btn-wide", disabled: busyAttr(), onclick: () => eAskCloser(rd, list) }, mine && !rd.any ? "Doch nicht alle Karten los" : "Jemand anderes ist alle Karten los");
+  if (!mine && (n == null || (game.ef && game.ef.open))) {
+    if (!game.ef) game.ef = Object.assign({ r: rd.r }, eDraft(null));
+    return [h("p", { class: "w-badge" }, name(rd.x) + " ist alle Karten los."),
+      h("section", { class: "card stack w-turn" }, h("h2", { class: "h2" }, "Was hast du noch auf der Hand?"), eForm(game.ef, save)),
+      n != null ? h("button", { class: "btn btn-wide", onclick: () => { game.ef = null; render(); } }, "Nichts ändern") : other];
+  }
+  const change = mine ? null : h("button", { class: "btn btn-wide", onclick: () => { const f = game.ef; if (!f || eValue(f) !== n) game.ef = Object.assign({ r: rd.r }, eDraft(n)); game.ef.open = true; render(); window.scrollTo(0, 0); } }, "Meine Eingabe ändern");
+  if (!rd.done) return [h("section", { class: "card stack" + (mine ? " w-res" : "") }, h("h2", { class: "h2" }, mine ? "Du gewinnst die Runde!" : "Eingetragen: " + ptsLabel(n)), h("p", { class: mine ? null : "muted" }, "Es fehlt noch: " + sMissing(rd, list) + ".")), change, other];
+  const go = () => h("button", { class: "btn btn-primary btn-big btn-wide", disabled: busyAttr(), onclick: () => wMove({ t: "next", r: rd.r }) }, st.go);
+  return [h("section", { class: "card stack w-res" + (mine ? "" : " is-bad") }, h("p", { class: "w-big" }, ePlus(n)), h("p", null, (mine ? "Du gewinnst" : name(rd.x) + " gewinnt") + " die Runde."), h("p", null, "Zusammen " + ptsLabel(me.total) + ", Platz " + me.place)),
+    st.over || mine ? go() : h("p", { class: "w-badge" }, name(rd.x) + " startet Runde " + (rd.no + 1) + "."), change];
+}
+function renderElfPlay(host) {
+  const live = game.live, list = ePlayers(live), st = eState(live), rd = st.rd, me = list.find(p => p.id === live.me), main = h("main", { class: "wrap stack" });
+  if (live.phase === "ended") {
+    const win = pWinner(list, st.over);
+    main.append(eHead(!me ? win + "!" : me.place === 1 && st.over ? "Gewonnen!" : "Platz " + me.place, me ? win + "." : null),
+      live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => { location.hash = "elfer-" + live.next; } }, "Zur neuen Partie") : "", eRank(list, me && me.id));
+  } else {
+    main.append(stripEl(list, me && me.id), eHead(eTitle(live, rd)));
+    if (!me) main.append(h("p", { class: "banner" }, "Diese Partie läuft schon. Du kannst hier zuschauen und bei der nächsten mitspielen."));
+    else main.append(...eTurn(live, st, me, list).filter(Boolean));
+    main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, rd.done ? "Zwischenstand" : "Alle Mitspieler"), eTableau(live, list, rd, me && me.id)));
+  }
+  main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block"), eTable(live, list)));
   const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
   $("#app").replaceChildren(topBar(null, null, h("span", { class: "row" }, me ? h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name) : null, host)), main);
   if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
