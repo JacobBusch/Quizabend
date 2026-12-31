@@ -96,6 +96,9 @@ p{margin:0}
 .quiz-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .quiz-item{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer}
 .quiz-item:hover{border-color:var(--accent)}
+.game-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.game-tile{display:flex;align-items:center;justify-content:center;min-height:88px;padding:14px 10px;text-align:center;font-family:var(--display);font-weight:700;font-size:1.2rem;line-height:1.2;overflow-wrap:break-word;background:var(--surface);border:1px solid var(--line);border-radius:14px;cursor:pointer}
+.game-tile:hover{border-color:var(--accent)}
 .quiz-item .t{font-family:var(--display);font-weight:700;font-size:1.2rem;line-height:1.2}
 .quiz-item .s{color:var(--muted);font-size:.92rem}
 .quiz-mark{width:44px;height:44px;border-radius:10px;flex:none;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;overflow:hidden}
@@ -1778,24 +1781,8 @@ function renderGames() {
     const r = g.phase === "ended" && Array.isArray(g.result) ? g.result : []; return r.length ? r.filter(x => x.pts === r[0].pts).map(x => x.n).join(", ") + " (" + ptsLabel(r[0].pts) + ")" : ""; };
   $("#app").replaceChildren(topBar(null), h("main", { class: "wrap stack" }, areaSwitch(),
     h("h1", { class: "h1" }, "Spiele"),
-    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Kniffel"),
-      h("p", { class: "muted" }, "Ihr würfelt am Tisch. Jeder scannt den QR-Code und führt seinen Block auf dem Handy, die App rechnet."),
-      h("button", { class: "btn btn-primary btn-big", onclick: () => newGame() }, icon("plus"), "Neue Partie")),
-    h("section", { class: "card stack" }, h("h2", { class: "h2 w-title" }, wHat(), "Wizard"),
-      h("p", { class: "muted" }, "Ihr spielt mit euren Karten. Jeder tippt Ansage und Stiche auf dem Handy ein, der große Bildschirm zeigt alles auf einen Blick."),
-      h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "wizard") }, icon("plus"), "Neue Wizard-Partie")),
-    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Phase 10"),
-      h("p", { class: "muted" }, "Ihr spielt mit euren Karten. Am Ende jeder Runde tippt jeder ein, was noch auf der Hand ist. Die App zählt die Punkte und kennt die nächste Phase."),
-      h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "phase10") }, icon("plus"), "Neue Partie Phase 10")),
-    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Skyjo Action"),
-      h("p", { class: "muted" }, "Ihr spielt mit euren Karten. Am Ende jeder Runde tippt jeder seine Karten oder die Summe ein. Die App verdoppelt, wenn es nötig ist, und meldet, wenn jemand 100 erreicht."),
-      h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "skyjo") }, icon("plus"), "Neue Partie Skyjo Action")),
-    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Doppelkopf"),
-      h("p", { class: "muted" }, "Ihr spielt mit euren Karten. Nach jedem Spiel trägt einer ein, wer Re war, die Augen und die Ansagen. Die App rechnet die Punkte aus und weiß, wer gibt."),
-      h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "doko") }, icon("plus"), "Neue Partie Doppelkopf")),
-    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Stadt, Land, Fluss"),
-      h("p", { class: "muted" }, "Du wählst die Kategorien, die App zieht den Buchstaben. Alle schreiben auf dem Handy, bis jemand stoppt. Dann stehen hier alle Antworten mit Punkten."),
-      h("button", { class: "btn btn-primary btn-big", onclick: () => newGame(null, "slf") }, icon("plus"), "Neue Partie Stadt, Land, Fluss")),
+    h("h2", { class: "h2" }, "Neue Partie"),
+    h("div", { class: "game-grid" }, Object.keys(GAMES).map(k => h("button", { class: "game-tile", "aria-label": "Neue Partie " + GAMES[k], onclick: () => newGame(null, k) }, GAMES[k]))),
     olympics.length ? [h("h2", { class: "h2", style: "margin:28px 0 12px" }, "Olympiaden"), quizListEl(olympics)] : null,
     h("h2", { class: "h2", style: "margin:28px 0 12px" }, "Partien"),
     home.gamesState === "error" ? h("p", { class: "banner" }, "Die Partien lassen sich gerade nicht laden. Lade die Seite neu.")
