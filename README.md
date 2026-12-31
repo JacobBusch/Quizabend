@@ -14,6 +14,8 @@ Und Doppelkopf, zu viert bis zu sechst: Nach jedem Spiel trägt einer für alle 
 
 Und Stadt, Land, Fluss: Der Spielleiter wählt die Kategorien, die App zieht einen Buchstaben, der noch nicht dran war. Alle schreiben auf dem Handy, bis jemand stoppt. Danach stehen alle Antworten auf dem großen Bildschirm. Die App vergibt 20, 10, 5 oder 0 Punkte, die sich ändern lassen. 20 gibt es nur, wenn sonst niemand in der Kategorie Punkte hat.
 
+Und 6 nimmt!: Nach jeder Runde tippt jeder auf dem Handy die genommenen Karten oder gleich die Summe der Hornochsen ein. Schluss ist, sobald jemand mehr als 66 hat, dann gewinnt, wer die wenigsten hat.
+
 Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quizze, Antworten und Bilder liegen in einem Supabase-Projekt, nicht in diesem Repository.
 
 | Datei | Inhalt |
@@ -34,7 +36,7 @@ Die Seite besteht nur aus statischen Dateien und läuft über GitHub Pages. Quiz
 
 ## Wer darf was
 
-Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, sich mit einem Namen anmelden, solange der Spielleiter das erlaubt (`join_quiz`), und Antworten abgeben (`submit_answers`). Bei einer Kniffelpartie lesen sie die Blöcke aller Mitspieler (`get_game`), melden sich an (`join_game`) und schreiben nur in den eigenen Block (`enter_game`), bei Wizard nur eigene Ansagen und Stiche sowie die Bombe (`wizard_move`), bei Phase 10 nur die eigenen Restkarten (`phase10_move`), bei Skyjo Action nur die eigenen Punkte und wer die Runde beendet hat (`skyjo_move`), bei Doppelkopf das Ergebnis des laufenden Spiels für alle (`doko_move`), bei Stadt, Land, Fluss nur eigene Wörter, eigene Punkte und den Stopp (`slf_move`). Die Wörter der anderen bekommen sie erst nach dem Stopp. Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
+Nur der Spielleiter liest und schreibt die Tabellen. Handys können ausschließlich die bereits gezeigten Fragen abrufen (`get_live`), die Lösungen erst nach der Auflösung, sich mit einem Namen anmelden, solange der Spielleiter das erlaubt (`join_quiz`), und Antworten abgeben (`submit_answers`). Bei einer Kniffelpartie lesen sie die Blöcke aller Mitspieler (`get_game`), melden sich an (`join_game`) und schreiben nur in den eigenen Block (`enter_game`), bei Wizard nur eigene Ansagen und Stiche sowie die Bombe (`wizard_move`), bei Phase 10 nur die eigenen Restkarten (`phase10_move`), bei Skyjo Action nur die eigenen Punkte und wer die Runde beendet hat (`skyjo_move`), bei Doppelkopf das Ergebnis des laufenden Spiels für alle (`doko_move`), bei Stadt, Land, Fluss nur eigene Wörter, eigene Punkte und den Stopp (`slf_move`), bei 6 nimmt! nur die eigenen Hornochsen (`nimmt_move`). Die Wörter der anderen bekommen sie erst nach dem Stopp. Bilder sind für alle lesbar, die ihre zufällige Adresse kennen.
 
 ## Gut zu wissen
 

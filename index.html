@@ -686,6 +686,26 @@ button.w-row:hover{background:var(--surface2)}
 .s-edit b{overflow-wrap:anywhere}
 .s-hide{grid-template-columns:minmax(0,1fr)}
 @media (max-width:700px){.s-hide .p-ph small{display:none}.s-hide .p-state{white-space:normal}}
+/* 6 nimmt!: the same calm look in aubergine with lilac. The cards keep a muted colour per number of bullheads */
+:root.nimmt:root{
+  --bg:#1F1826; --surface:#2C2236; --surface2:#3A2E47; --ink:#F1ECF3; --muted:#B7A9C2; --line:#4E3F5E;
+  --accent:#CDACEB; --accent-ink:#24172F; --ok:#8FD3A2; --ok-bg:#243A31; --warn:#EBC07C; --warn-bg:#3D3122;
+  --danger:#F59A9A; --stage:#2C2236;
+}
+.nimmt .s-seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.o-pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.o-pad>div{display:grid;gap:6px;justify-items:stretch;text-align:center}
+.o-pad output{min-height:1.4em;font-family:var(--display);font-weight:800;font-size:1.15rem}
+.o-pad .btn{padding:0;font-size:1.35rem}
+.o-card{--k:#E9E3D6;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:116px;padding:8px 4px;border:0;border-radius:10px;background:var(--k);color:#24172F;cursor:pointer;touch-action:manipulation}
+.o-card.o-2{--k:#86B4DC}
+.o-card.o-3{--k:#E3C15F}
+.o-card.o-5{--k:#E08A78}
+.o-card.o-7{--k:#B58ADB}
+.o-card[disabled]{opacity:.4;cursor:not-allowed}
+.o-card b{font-family:var(--display);font-weight:800;font-size:1.7rem;line-height:1.1}
+.o-heads{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 2px;max-width:52px}
+.o-head,.o-head svg{display:block;width:15px;height:15px}
 /* Doppelkopf: the same calm look in dark wine red with ivory */
 :root.doko:root{
   --bg:#231719; --surface:#312023; --surface2:#412C30; --ink:#F3EBE2; --muted:#C0A9A8; --line:#543A3F;
@@ -771,7 +791,7 @@ details>summary{cursor:pointer;font-weight:700}
 <script src="lib/qrcode.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
-<script src="cloud.js?v=11"></script>
+<script src="cloud.js?v=12"></script>
 <script>
 (() => {
 "use strict";
@@ -1294,11 +1314,12 @@ const gameKind = () => view.name === "game" ? (home.games.find(g => g.id === vie
   : view.name === "gameplay" ? (game && game.live ? game.live.kind : (/^#(\w+)-/.exec(location.hash) || [])[1]) : null;
 function render() {
   pendingRender = false;
-  document.documentElement.classList.toggle("wiz", ["wizard", "phase10", "skyjo", "doko", "slf"].includes(gameKind()));
+  document.documentElement.classList.toggle("wiz", ["wizard", "phase10", "skyjo", "doko", "slf", "nimmt"].includes(gameKind()));
   document.documentElement.classList.toggle("p10", gameKind() === "phase10");
   document.documentElement.classList.toggle("sky", gameKind() === "skyjo");
   document.documentElement.classList.toggle("doko", gameKind() === "doko");
   document.documentElement.classList.toggle("slf", gameKind() === "slf");
+  document.documentElement.classList.toggle("nimmt", gameKind() === "nimmt");
   if (view.name === "home") renderHome();
   else if (view.name === "quiz") renderQuiz();
   else if (view.name === "cat") renderCat();
@@ -1328,7 +1349,7 @@ function showProblem(text) {
 }
 const joinId = () => { const m = /^#mitspielen(?:-([A-Za-z0-9_-]{1,40}))?$/.exec(location.hash || ""); return m ? m[1] || "" : null; };
 const remoteId = () => { const m = /^#leiter-([a-f0-9]{32})$/.exec(location.hash || ""); return m ? m[1] : null; };
-const gameId = () => { const m = /^#(?:kniffel|wizard|phase10|skyjo|doko|slf)-([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ""); return m ? m[1] : null; };
+const gameId = () => { const m = /^#(?:kniffel|wizard|phase10|skyjo|doko|slf|nimmt)-([A-Za-z0-9_-]{1,40})$/.exec(location.hash || ""); return m ? m[1] : null; };
 async function boot() {
   if (!cloud) { showProblem("Die App ist noch nicht mit der Datenbank verbunden."); return; }
   const secret = remoteId();
@@ -1617,7 +1638,7 @@ const dieIcon = n => h("span", { style: "display:inline-flex", "aria-hidden": "t
   + DOTS[n].map(d => '<circle cx="' + (7.5 + d % 3 * 6.5) + '" cy="' + (7.5 + Math.floor(d / 3) * 6.5) + '" r="2.4" fill="currentColor"/>').join("") + "</svg>" });
 
 let game = null;
-const GAMES = { kniffel: "Kniffel", wizard: "Wizard", phase10: "Phase 10", skyjo: "Skyjo Action", doko: "Doppelkopf", slf: "Stadt, Land, Fluss" };
+const GAMES = { kniffel: "Kniffel", wizard: "Wizard", phase10: "Phase 10", skyjo: "Skyjo Action", doko: "Doppelkopf", slf: "Stadt, Land, Fluss", nimmt: "6 nimmt!" };
 const gameUrl = (id, kind) => location.origin + location.pathname + "#" + (kind || "kniffel") + "-" + id;
 const gameUnsaved = () => !!game && game.host && [...game.entries.values()].some(e => Object.keys(e.pend).length);
 const pendKey = id => "quizabend-kniffel-" + id, LS_NAME = "quizabend-name";
@@ -1778,6 +1799,7 @@ function renderGames() {
     if (g.kind === "skyjo") { const l = g.phase === "ended" && g.w ? sPlayers({ w: g.w }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + sPts(l[0].total) + ")" : ""; }
     if (g.kind === "doko") { const d = g.phase === "ended" && g.w ? dPlayers({ w: g.w }) : null, l = d && d.games.some(x => x.done) ? d.list.filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
     if (g.kind === "slf") { const x = g.phase === "ended" && g.w ? lPlayers({ w: g.w }) : null, l = x && x.any ? x.list.filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + ptsLabel(l[0].total) + ")" : ""; }
+    if (g.kind === "nimmt") { const l = g.phase === "ended" && g.w ? oxPlayers({ w: g.w }).filter(p => p.place === 1) : []; return l.length ? l.map(p => p.name).join(", ") + " (" + oxPts(l[0].total) + ")" : ""; }
     const r = g.phase === "ended" && Array.isArray(g.result) ? g.result : []; return r.length ? r.filter(x => x.pts === r[0].pts).map(x => x.n).join(", ") + " (" + ptsLabel(r[0].pts) + ")" : ""; };
   $("#app").replaceChildren(topBar(null), h("main", { class: "wrap stack" }, areaSwitch(),
     h("h1", { class: "h1" }, "Spiele"),
@@ -1828,7 +1850,7 @@ function renderGameHost() {
   const g = home.games.find(x => x.id === view.id), app = $("#app"), back = topBar("Alle Spiele", goHome);
   if (!g) { app.replaceChildren(back, h("main", { class: "wrap" }, h("p", { class: "muted" }, home.gamesState === "loading" ? "Partie wird geladen …" : "Diese Partie gibt es nicht mehr."))); return; }
   const list = gamePlayers(g.phase), set = o => { game.ask = null; saveGame(Object.assign({}, g, o)); render(); };
-  if (!["wizard", "phase10", "skyjo", "doko", "slf"].includes(g.kind) && wantAwake !== (g.phase === "running")) keepAwake(g.phase === "running");
+  if (!["wizard", "phase10", "skyjo", "doko", "slf", "nimmt"].includes(g.kind) && wantAwake !== (g.phase === "running")) keepAwake(g.phase === "running");
   const late = [...game.entries.values()].some(e => e.failed && Object.keys(e.pend).length) ? h("p", { class: "banner", role: "status" }, "Gerade keine Verbindung. Deine Einträge werden übertragen, sobald sie wieder da ist.") : null;
   const del = twice("del", "Partie löschen", "Wirklich löschen?", "btn-ghost btn-danger", () => { queueWrite("game:" + g.id, () => store.delGame(g.id)); home.games = home.games.filter(x => x.id !== g.id); goHome(); });
   if (g.kind === "wizard") { renderWizHost(g, back, del); return; }
@@ -1836,6 +1858,7 @@ function renderGameHost() {
   if (g.kind === "skyjo") { renderSkyHost(g, back, del); return; }
   if (g.kind === "doko") { renderDokoHost(g, back, del); return; }
   if (g.kind === "slf") { renderSlfHost(g, back, del); return; }
+  if (g.kind === "nimmt") { renderOxHost(g, back, del); return; }
   const edit = list.find(p => p.id === game.edit);
   if (edit && g.phase !== "lobby") {
     app.replaceChildren(topBar("Zur Partie", () => { game.edit = null; render(); }), h("main", { class: "wrap stack" }, h("h1", { class: "h1" }, "Block von " + edit.name), late,
@@ -1930,6 +1953,7 @@ function renderGamePlay() {
   if (live.kind === "skyjo" && live.w) { renderSkyPlay(host); return; }
   if (live.kind === "doko" && live.w) { renderDokoPlay(host); return; }
   if (live.kind === "slf" && live.w) { renderSlfPlay(host); return; }
+  if (live.kind === "nimmt" && live.w) { renderOxPlay(host); return; }
   const list = gamePlayers(live.phase), me = list.find(p => p.id === live.me);
   const nextBtn = live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => { location.hash = "kniffel-" + live.next; } }, "Zur neuen Partie") : null;
   if (!me || game.rename) {
@@ -1943,7 +1967,7 @@ function renderGamePlay() {
   }
   const pill = h("span", { class: "row" }, h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name), host);
   const e = game.entries.get(me.id), rule = K_RULES[live.rule] ? h("p", { class: "note" }, K_RULES[live.rule] + ".") : "";
-  if (live.phase === "lobby") main.append(h("h1", { class: "h1" }, "Du bist dabei, " + me.name + "!"), h("p", { class: "muted" }, live.kind === "slf" ? "Gleich geht es los. Dann erscheint hier der erste Buchstabe, und alle schreiben sofort." : live.kind === "doko" ? "Gleich geht es los. Hier siehst du dann, wer gibt und wie es steht." : live.kind === "wizard" ? "Gleich geht es los. Hier sagst du dann deine Stiche an." : live.kind !== "kniffel" ? "Gleich geht es los. Hier trägst du dann am Ende jeder Runde ein, was bei dir übrig ist." : "Gleich geht es los. Dein Block erscheint hier, sobald die Partie startet."), rule,
+  if (live.phase === "lobby") main.append(h("h1", { class: "h1" }, "Du bist dabei, " + me.name + "!"), h("p", { class: "muted" }, live.kind === "slf" ? "Gleich geht es los. Dann erscheint hier der erste Buchstabe, und alle schreiben sofort." : live.kind === "doko" ? "Gleich geht es los. Hier siehst du dann, wer gibt und wie es steht." : live.kind === "nimmt" ? "Gleich geht es los. Hier trägst du dann am Ende jeder Runde deine Hornochsen ein." : live.kind === "wizard" ? "Gleich geht es los. Hier sagst du dann deine Stiche an." : live.kind !== "kniffel" ? "Gleich geht es los. Hier trägst du dann am Ende jeder Runde ein, was bei dir übrig ist." : "Gleich geht es los. Dein Block erscheint hier, sobald die Partie startet."), rule,
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Mitspieler"), h("ul", { class: "team-list" }, list.map(p => h("li", { class: "team-row" }, h("i", { class: "team-dot", style: "background:" + p.color }), p.id === me.id ? h("b", null, p.name) : p.name)))),
     h("div", null, h("button", { class: "btn", onclick: () => { game.rename = true; game.name = me.name; render(); } }, "Namen ändern")));
   else {
@@ -1987,12 +2011,12 @@ function wPlayers(live) {
 }
 const wWinner = list => { const l = list.filter(p => p.place === 1).map(p => p.name); return l.join(", ").replace(/, ([^,]*)$/, " und $1") + (l.length > 1 ? " gewinnen" : " gewinnt"); };
 const W_ERR = { turn: "Gerade ist jemand anderes dran.", sum: "Diese Zahl darf nicht angesagt werden, sonst geht die Rechnung genau auf.", late: "Die Ansage lässt sich nicht mehr zurücknehmen.",
-  open: "Es fehlen noch Stiche.", missing: "Es fehlen noch Einträge.", out: "Es hat schon jemand anderes keine Karten mehr.", closed: "Das hat gerade schon jemand eingetragen.", entered: "Es sind schon Punkte eingetragen. Wähl aus, wer stattdessen beendet hat.", taken: "Jemand war schneller, das Spiel ist schon eingetragen.", solo: "20 Punkte gehen nur, wenn sonst niemand in dieser Kategorie Punkte hat.", empty: "Ohne Wort gibt es keine Punkte.", stale: "Der Stand hat sich gerade geändert. Schau nochmal nach." };
+  open: "Es fehlen noch Stiche.", missing: "Es fehlen noch Einträge.", out: "Es hat schon jemand anderes keine Karten mehr.", closed: "Das hat gerade schon jemand eingetragen.", entered: "Es sind schon Punkte eingetragen. Wähl aus, wer stattdessen beendet hat.", taken: "Jemand war schneller, das Spiel ist schon eingetragen.", solo: "20 Punkte gehen nur, wenn sonst niemand in dieser Kategorie Punkte hat.", empty: "Ohne Wort gibt es keine Punkte.", many: "Zusammen wären das mehr als 171 Hornochsen, so viele gibt es im ganzen Spiel nicht. Prüft eure Zahlen.", stale: "Der Stand hat sich gerade geändert. Schau nochmal nach." };
 async function wMove(move, pid) {
   const me = game; if (!me || me.moving) return false;
   me.moving = true; me.ask = null; closePick(); render();
   let d = null, bad = null;
-  try { d = await cloud.games[me.live && ["phase10", "skyjo", "doko", "slf"].includes(me.live.kind) ? me.live.kind : "wizard"](me.id, devId, pid || null, move); } catch (e) { bad = e; }
+  try { d = await cloud.games[me.live && ["phase10", "skyjo", "doko", "slf", "nimmt"].includes(me.live.kind) ? me.live.kind : "wizard"](me.id, devId, pid || null, move); } catch (e) { bad = e; }
   me.moving = false;
   if (game !== me) return false;
   const err = d && d.error;
@@ -2606,6 +2630,178 @@ function renderSkyPlay(host) {
     main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, rd.done ? "Zwischenstand" : "Alle Mitspieler"), sTableau(live, list, rd, me && me.id)));
   }
   main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block"), sTable(live, list)));
+  const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
+  $("#app").replaceChildren(topBar(null, null, h("span", { class: "row" }, me ? h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name) : null, host)), main);
+  if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
+}
+
+/* ---------- Games: 6 nimmt! ---------- */
+/* The cards are on the table. After each round everyone enters the bullheads on the cards they had to take. The state is
+   games.data.w, changed by nimmt_move alone (see schema.sql). Few are good, the game ends once somebody has more than w.len. */
+const OX_MIN = 2, OX_MAX = 10, OX_ALL = 171;
+/* Bullheads on a card and how many such cards there are */
+const OX_CARDS = [[1, 76], [2, 9], [3, 10], [5, 8], [7, 1]];
+const oxPts = n => n + (n === 1 ? " Hornochse" : " Hornochsen");
+const oxHead = () => h("i", { class: "o-head", "aria-hidden": "true", html: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 3.5c-.6 4.2 1.4 7 5 7.6.1 4.9 1.7 9.4 4.5 9.4s4.4-4.5 4.5-9.4c3.6-.6 5.6-3.4 5-7.6-1 2.6-2.8 3.8-5.5 3.9-1.2-.7-2.5-1-4-1s-2.8.3-4 1C5.3 7.3 3.5 6.1 2.5 3.5z"/></svg>' });
+function oxRound(w, r) {
+  const e = (w.rounds[r] || {}).e || {}, missing = w.order.filter(p => e[p] == null);
+  return { r, no: r + 1, e, missing, done: !missing.length, any: missing.length < w.order.length };
+}
+function oxPlayers(live) {
+  const w = live.w, rounds = w.rounds.map((_, r) => oxRound(w, r));
+  const list = w.order.map((id, i) => {
+    const p = (live.players || []).find(x => x.id === id); let total = 0;
+    const hist = rounds.map(rd => rd.done ? { pts: rd.e[id], total: total += rd.e[id] } : null), own = hist.filter(Boolean);
+    return { id, name: String((p && p.n) || (w.names || {})[id] || "Mitspieler"), color: S_COLORS[i % S_COLORS.length], hist, total, past: [], sub: own.length ? "zuletzt " + sSign(own[own.length - 1].pts) : "", best: own.length ? Math.min(...own.map(x => x.pts)) : null };
+  });
+  list.forEach(p => { p.place = 1 + list.filter(o => o.total < p.total).length; });
+  return list;
+}
+function oxState(live, list) {
+  const rd = oxRound(live.w, live.w.rounds.length - 1), over = rd.done && list.some(p => p.total > live.w.len);
+  return { rd, over, go: over ? "Endstand anzeigen" : "Runde " + (rd.no + 1) + " starten" };
+}
+
+/* ---- Parts for phone and big screen ---- */
+/* What is chosen until it is confirmed: mode cards (c: number of cards per kind in OX_CARDS) or sum (d: digits) */
+const oxDraft = n => ({ mode: n == null ? game.oxMode || "cards" : "sum", c: OX_CARDS.map(() => 0), d: n == null ? "" : String(n) });
+const oxValue = st => st.mode === "cards" ? st.c.reduce((s, n, i) => s + n * OX_CARDS[i][0], 0) : Number(st.d || 0);
+function oxForm(st, save) {
+  const box = h("div", { class: "stack" });
+  const draw = focus => {
+    const val = oxValue(st), cards = st.mode === "cards", count = st.c.reduce((a, b) => a + b, 0), empty = cards ? !count : !st.d;
+    const key = (label, kids, cls, off, act) => h("button", { class: cls, "aria-label": label, disabled: off ? "" : null, onclick: () => { act(); draw(label); } }, kids);
+    const mode = (m, label) => h("button", { "aria-pressed": st.mode === m ? "true" : "false", "aria-label": label, onclick: () => { st.mode = game.oxMode = m; draw(label); } }, label);
+    const digit = d => key("Ziffer " + d, d, null, Number(st.d + d) > OX_ALL, () => { st.d = String(Number(st.d + d)); });
+    box.replaceChildren(...[
+      h("div", { class: "seg s-seg", role: "group", "aria-label": "Art der Eingabe" }, mode("cards", "Karten antippen"), mode("sum", "Summe eintippen")),
+      cards ? [
+        h("div", { class: "o-pad" }, OX_CARDS.map(([n, max], i) => h("div", null,
+          key("Karte mit " + oxPts(n), [h("b", null, n), h("span", { class: "o-heads" }, Array.from({ length: n }, oxHead))], "o-card o-" + n, st.c[i] >= max || val + n > OX_ALL, () => { st.c[i]++; }),
+          h("output", { "aria-label": "Karten mit " + oxPts(n) }, st.c[i] ? "× " + st.c[i] : ""),
+          key("Eine Karte mit " + oxPts(n) + " weniger", "−", "btn", !st.c[i], () => { st.c[i]--; })))),
+        h("p", { class: "note" }, "Fünfer haben 2, Zehner 3, Schnapszahlen 5, die 55 hat 7 und alle anderen 1."),
+        h("div", { class: "p-sum" }, h("span", null, "Hornochsen auf " + cardsLabel(count)), h("span", { class: "p-big" }, val))]
+      : [h("p", { class: "s-out", "aria-live": "polite" }, st.d || "0"),
+        h("div", { class: "s-pad is-num" }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit), h("span"), digit(0), key("Letzte Ziffer löschen", "⌫", null, !st.d, () => { st.d = st.d.slice(0, -1); }))],
+      h("button", { class: "btn btn-big btn-wide" + (empty ? "" : " btn-primary"), "aria-label": oxPts(val) + " bestätigen", disabled: game.moving || (empty && !cards) ? "" : null, onclick: () => save(val) },
+        empty ? (cards ? "Nichts genommen: 0 bestätigen" : "Erst die Summe eintippen") : oxPts(val) + " bestätigen")].flat());
+    const f = focus && [...box.querySelectorAll("button")].find(b => b.getAttribute("aria-label") === focus);
+    if (f && !f.disabled) f.focus();
+  };
+  draw(); return box;
+}
+/* Everyone by place. The new points stay hidden until all are in */
+function oxTableau(live, list, rd, meId, act) {
+  const len = live.w.len;
+  return h("ol", { class: "w-list s-hide" }, byPlace(list).map(p => {
+    const left = len - p.total, state = rd.done ? sSign(p.hist[rd.r].pts) : rd.e[p.id] != null ? "eingetragen" : rd.any ? "zählt noch" : "";
+    const kids = [h("span", { class: "p-who" }, h("span", { class: "w-name" }, h("b", null, p.name), h("small", null, "Platz " + p.place))),
+      h("span", { class: "p-ph" }, h("small", null, left > 0 ? "noch " + left + " bis " + len : left ? "über " + len : "genau " + len), h("div", { class: "s-bar" + (left < 0 ? " is-over" : p.total >= len * .75 ? " is-near" : ""), "aria-hidden": "true" }, h("i", { style: "width:" + Math.min(100, p.total / len * 100) + "%" }))),
+      h("span", { class: "p-state" + (!rd.done && rd.e[p.id] != null ? " is-ok" : "") }, state), h("span", { class: "p-total" }, p.total)];
+    const cls = "w-row" + (p.id === meId ? " me" : "");
+    return h("li", { style: "--c:" + p.color }, act ? h("button", { class: cls, "data-p": p.id, onclick: () => act(p) }, kids) : h("div", { class: cls, "data-p": p.id }, kids));
+  }));
+}
+function oxTable(live, list, edit) {
+  const rounds = live.w.rounds.map((_, r) => oxRound(live.w, r));
+  return h("section", { class: "w-block" }, h("div", { class: "scroll" }, h("table", { class: "k-tab w-tab" },
+    h("thead", null, h("tr", null, h("th", { scope: "col" }, "Runde"), list.map(p => h("th", { scope: "col" }, h("i", { class: "sc-dot", style: "background:" + p.color }), " " + p.name)))),
+    h("tbody", null, rounds.map(rd => h("tr", { class: rd.done ? null : "w-cur" }, h("th", { scope: "row" }, edit && rd.done ? h("button", { class: "k-who", title: "Runde " + rd.no + " berichtigen", onclick: () => edit(rd) }, rd.no) : rd.no),
+      list.map(p => { const x = p.hist[rd.r]; return h("td", { class: x && !x.pts ? "w-hit" : null }, x ? [h("small", null, sSign(x.pts)), h("b", null, x.total)] : null); })))),
+    h("tfoot", null, h("tr", null, h("th", { scope: "row" }, "Gesamt"), list.map(p => h("td", null, p.total)))))),
+    h("p", { class: "note" }, "Hornochsen der Runde, daneben der Gesamtstand. Wenige sind gut. Grün: Runde ohne Hornochsen." + (edit ? " Tipp auf eine Rundenzahl, um eine gewertete Runde zu berichtigen." : "")));
+}
+const oxRank = (list, meId) => h("ol", { class: "w-list" }, byPlace(list).map(p => h("li", { style: "--c:" + p.color }, h("div", { class: "w-row" + (p.id === meId ? " me" : "") },
+  h("span", { class: "w-name" }, h("b", null, p.place + ". " + p.name), h("small", null, p.best == null ? "" : "beste Runde: " + oxPts(p.best))), h("span", { class: "p-total" }, p.total)))));
+
+/* ---- Big screen ---- */
+function renderOxLobby(g, back, del) {
+  const list = gamePlayers("lobby"), n = list.length, good = n >= OX_MIN && n <= OX_MAX, s = game.setup = game.setup || { len: 66 };
+  $("#app").replaceChildren(back, h("main", { class: "wrap stack" }, h("h1", { class: "h1" }, "Neue Partie 6 nimmt!"), joinBox(g),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, n ? "Dabei: " + n : "Mitspieler"),
+      n ? h("ul", { class: "team-list" }, list.map((p, i) => h("li", { class: "team-row", "data-p": p.id }, h("i", { class: "team-dot", style: "background:" + S_COLORS[i % S_COLORS.length] }), h("b", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, p.name),
+        h("button", { class: "icon-btn", "aria-label": p.name + " entfernen", onclick: () => removePlayer(g, p) }, icon("trash")))))
+        : h("p", { class: "muted" }, game.slow && !game.loaded ? "Die Mitspieler lassen sich gerade nicht laden. Prüfe die Internetverbindung." : "Noch niemand. Wer den Code scannt, erscheint hier.")),
+    h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Regeln"),
+      h("label", { class: "field" }, h("span", null, "Die Partie endet, sobald jemand mehr Hornochsen hat als"), h("select", { class: "input", onchange: e => { s.len = Number(e.target.value); render(); } },
+        [33, 50, 66, 100, 150].map(x => h("option", { value: x, selected: x === s.len ? "" : null }, x + (x === 66 ? " (Original)" : ""))))),
+      h("p", { class: "note" }, "Es gewinnt, wer dann am wenigsten hat.")),
+    h("button", { class: "btn btn-primary btn-big", disabled: good && !game.moving ? null : "", onclick: () => { home.area = "games"; wMove({ t: "start", order: list.map(p => p.id), len: s.len }); window.scrollTo(0, 0); } }, icon("play"), "Partie starten"),
+    h("p", { class: "note" }, n > OX_MAX ? "6 nimmt! geht mit höchstens 10 Personen. Entferne " + (n - OX_MAX) + "." : n < OX_MIN ? "6 nimmt! geht mit 2 bis 10 Personen. Es " + (OX_MIN - n === 1 ? "fehlt noch 1." : "fehlen noch " + (OX_MIN - n) + ".") : "Nach dem Start kann niemand mehr dazukommen."),
+    h("div", null, del)));
+}
+/* The host enters for someone, for example without a phone */
+function oxHostPick(rd, p) {
+  const put = n => wMove({ t: "enter", r: rd.r, n }, p.id);
+  openPick(p.name, oxForm(oxDraft(rd.e[p.id]), put), rd.e[p.id] != null ? h("button", { class: "btn btn-ghost btn-danger", onclick: () => put(null) }, icon("trash"), "Eintrag leeren") : null);
+}
+/* Correct a finished round */
+function oxEdit(rd, list) {
+  const v = Object.assign({}, rd.e), msg = h("p", { class: "note", role: "status" });
+  const ok = h("button", { class: "btn btn-primary btn-big btn-wide", onclick: () => wMove({ t: "edit", r: rd.r, e: v }) }, "Runde speichern");
+  const check = () => {
+    const bad = list.find(p => v[p.id] == null), many = !bad && list.reduce((s, p) => s + v[p.id], 0) > OX_ALL;
+    ok.disabled = !!bad || many; msg.textContent = bad ? "Bei " + bad.name + " fehlt eine Zahl ab 0." : many ? W_ERR.many : "";
+  };
+  openPick("Runde " + rd.no + " berichtigen", h("div", { class: "s-edit" }, list.map(p => [h("b", null, p.name), h("input", { class: "input", value: rd.e[p.id], maxlength: "3", inputmode: "numeric", autocomplete: "off", "aria-label": "Hornochsen von " + p.name,
+    oninput: e => { const s = e.target.value.trim(); v[p.id] = /^\d{1,3}$/.test(s) ? Number(s) : null; check(); } })])), msg, ok);
+  check();
+}
+function renderOxHost(g, back, del) {
+  const live = game.live;
+  if (!live) { $("#app").replaceChildren(back, h("main", { class: "wrap" }, h("p", { class: "muted" }, game.slow ? "Die Partie lässt sich gerade nicht laden. Prüfe die Internetverbindung." : "Partie wird geladen …"))); return; }
+  if (live.phase === "lobby") { renderOxLobby(g, back, del); return; }
+  const list = oxPlayers(live), st = oxState(live, list), rd = st.rd, ended = live.phase === "ended";
+  if (wantAwake !== !ended) keepAwake(!ended);
+  const full = h("button", { class: "btn btn-ghost", onclick: toggleFs }, icon("full"), "Vollbild"), block = oxTable(live, list, ended ? null : r => oxEdit(r, list));
+  if (ended) {
+    const next = () => { const n = newGame(null, "nimmt"); saveGame(Object.assign({}, home.games.find(x => x.id === g.id) || g, { phase: "ended", w: live.w, next: n.id }), () => tellOld(g.id)); };
+    $("#app").replaceChildren(topBar("Alle Spiele", goHome, full), h("main", { class: "wrap k-wide stack w-screen" }, h("h1", { class: "h1" }, pWinner(list, st.over) + "!"),
+      h("div", { class: "w-cols" }, oxRank(list), block),
+      h("div", { class: "row" }, live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => openGame(live.next) }, "Zur neuen Partie") : h("button", { class: "btn btn-primary btn-big", onclick: next }, icon("plus"), "Neue Partie bei 0"),
+        h("button", { class: "btn", disabled: busyAttr(), onclick: () => wMove({ t: "reopen" }) }, "Partie nochmal öffnen"), del)));
+    return;
+  }
+  const status = st.over ? pWinner(list, true) + "!" : rd.done ? "Alle Hornochsen sind gezählt" : rd.any ? "Zählt jetzt eure Hornochsen" : "10 Karten für jeden, 4 Karten in die Mitte";
+  const right = rd.done ? "" : rd.any ? list.length - rd.missing.length + " von " + list.length + " eingetragen" : "Nach der letzten Karte wird gezählt";
+  $("#app").replaceChildren(topBar("Alle Spiele", goHome, full), h("main", { class: "wrap k-wide stack w-screen" },
+    h("div", { class: "w-cols" }, h("section", { class: "stack" }, h("h1", { class: "h1" }, "Runde " + rd.no + (rd.done ? " ist gewertet" : "")), h("div", { class: "w-status", role: "status" }, h("span", null, status), h("span", { class: "w-sum" }, right)),
+      oxTableau(live, list, rd, null, p => oxHostPick(rd, p)),
+      rd.done ? h("div", { class: "row" }, h("button", { class: "btn btn-primary btn-big", disabled: busyAttr(), onclick: () => wMove({ t: "next", r: rd.r }) }, icon("play"), st.go)) : null), block),
+    h("p", { class: "note" }, "Tipp auf einen Namen, um für jemanden einzutragen."),
+    h("details", { class: "card" }, h("summary", null, "QR-Code zum Zuschauen"), h("div", { style: "margin-top:12px" }, qrSvg(gameUrl(g.id, "nimmt"), 150, "QR-Code für die Partie 6 nimmt!"))),
+    h("div", { class: "row" }, twice("end", "Partie vorzeitig beenden", "Wirklich beenden? Die laufende Runde zählt nicht.", "", () => wMove({ t: "end" })), del)));
+}
+
+/* ---- Player's phone ---- */
+function oxTurn(st, me, list) {
+  const rd = st.rd, n = rd.e[me.id];
+  const save = async v => { const g = game; if (await wMove({ t: "enter", r: rd.r, n: v })) { if (g.of) g.of.open = false; render(); window.scrollTo(0, 0); } };
+  if (game.of && game.of.r !== rd.r) game.of = null;
+  if (n == null || (game.of && game.of.open)) {
+    if (!game.of) game.of = Object.assign({ r: rd.r }, oxDraft(null));
+    return [h("section", { class: "card stack w-turn" }, h("h2", { class: "h2" }, "Wie viele Hornochsen hast du?"), h("p", { class: "muted" }, "Trag sie ein, sobald alle Handkarten gespielt sind."), oxForm(game.of, save)),
+      n != null ? h("button", { class: "btn btn-wide", onclick: () => { game.of = null; render(); } }, "Nichts ändern") : null];
+  }
+  const change = h("button", { class: "btn btn-wide", onclick: () => { const f = game.of; if (!f || oxValue(f) !== n) game.of = Object.assign({ r: rd.r }, oxDraft(n)); game.of.open = true; render(); window.scrollTo(0, 0); } }, "Meine Eingabe ändern");
+  if (!rd.done) return [h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Eingetragen: " + oxPts(n)), h("p", { class: "muted" }, "Es fehlt noch: " + sMissing(rd, list) + ".")), change];
+  return [h("section", { class: "card stack w-res" + (n ? " is-bad" : "") }, h("p", { class: "w-big" }, sSign(n)), h("p", null, n ? "Zusammen " + oxPts(me.total) + ", Platz " + me.place : "Kein einziger Hornochse! Zusammen " + me.total + ", Platz " + me.place)),
+    h("button", { class: "btn btn-primary btn-big btn-wide", disabled: busyAttr(), onclick: () => wMove({ t: "next", r: rd.r }) }, st.go), change];
+}
+function renderOxPlay(host) {
+  const live = game.live, list = oxPlayers(live), st = oxState(live, list), rd = st.rd, me = list.find(p => p.id === live.me), main = h("main", { class: "wrap stack" });
+  if (live.phase === "ended") {
+    const win = pWinner(list, st.over);
+    main.append(h("h1", { class: "h1" }, !me ? win + "!" : me.place === 1 && st.over ? "Gewonnen!" : "Platz " + me.place), me ? h("p", { class: "muted" }, win + ".") : "",
+      live.next ? h("button", { class: "btn btn-primary btn-big", onclick: () => { location.hash = "nimmt-" + live.next; } }, "Zur neuen Partie") : "", oxRank(list, me && me.id));
+  } else {
+    main.append(stripEl(list, me && me.id), h("h1", { class: "h1" }, "Runde " + rd.no + (rd.done ? " ist gewertet" : "")));
+    if (!me) main.append(h("p", { class: "banner" }, "Diese Partie läuft schon. Du kannst hier zuschauen und bei der nächsten mitspielen."));
+    else main.append(...oxTurn(st, me, list).filter(Boolean));
+    main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, rd.done ? "Zwischenstand" : "Alle Mitspieler"), oxTableau(live, list, rd, me && me.id)));
+  }
+  main.append(h("section", { class: "stack" }, h("h2", { class: "h2" }, "Block"), oxTable(live, list)));
   const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
   $("#app").replaceChildren(topBar(null, null, h("span", { class: "row" }, me ? h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name) : null, host)), main);
   if (left && $(".k-strip")) $(".k-strip").scrollLeft = left;
