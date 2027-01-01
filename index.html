@@ -538,6 +538,17 @@ button.k-row:hover{background:var(--surface2)}
 .k-strip span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem}
 .k-strip .sc-dot{margin-right:5px}
 .k-strip b{display:block;font-family:var(--display);font-weight:800;font-size:1.3rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.k-duel{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px;font-weight:700}
+.k-duel span{overflow-wrap:anywhere}
+.k-duel span:first-child{text-align:right}
+.k-duel b{font-family:var(--display);font-weight:800;font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
+.k-many{display:flex;flex-wrap:wrap;gap:6px 18px}
+.k-many b{margin-left:6px;font-family:var(--display);font-weight:800;font-size:1.2rem}
+.k-wins .sc-dot{margin-right:6px}
+.k-won{list-style:none;margin:14px 0 0;padding:0;font-size:.95rem}
+.k-won li{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid var(--line)}
+.k-won li span:first-child{color:var(--muted);white-space:nowrap}
+.k-won li span:last-child{text-align:right;overflow-wrap:anywhere}
 .k-rounds{display:block;font-weight:400;color:var(--muted)}
 .wrap.k-wide{max-width:1240px}
 .k-tab{border-collapse:separate;border-spacing:0;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:14px;font-variant-numeric:tabular-nums}
@@ -1800,9 +1811,27 @@ function gamePlayers(phase) {
 }
 const roundOf = list => 1 + Math.max(0, ...list.map(p => p.past.length));
 const byPlace = list => list.slice().sort((a, b) => a.place - b.place);
-const rankEl = (list, me) => h("ol", { class: "pl-rank" }, byPlace(list).map(p => h("li", { class: p.id === me ? "me" : null }, h("span", null, p.place + "."), h("i", { class: "sc-dot", style: "background:" + p.color }), h("span", null, p.name, p.past.length ? h("small", { class: "k-rounds" }, p.past.concat(p.t.sum).map((x, i) => "R" + (i + 1) + ": " + x).join(", ")) : null), h("b", null, ptsLabel(p.total)))));
+const rankEl = (list, me) => h("ol", { class: "pl-rank" }, byPlace(list).map(p => h("li", { class: p.id === me ? "me" : null }, h("span", null, p.place + "."), h("i", { class: "sc-dot", style: "background:" + p.color }), h("span", null, p.name, p.past.length ? h("small", { class: "k-rounds" }, p.past.concat(p.t.sum).map((x, i) => "R" + (i + 1) + ":\u00a0" + x).join(", ")) : null), h("b", null, ptsLabel(p.total)))));
 const winnerText = list => { const w = list.filter(p => p.place === 1).map(p => p.name); const n = roundOf(list), many = w.length > 1, who = w.join(", ").replace(/, ([^,]*)$/, " und $1");
   return n > 1 ? "Nach " + n + " Runden " + (many ? "liegen " : "liegt ") + who + " vorn" : who + (many ? " gewinnen" : " gewinnt"); };
+/* Kniffel: who won the finished rounds. Everybody with the most points gets the win, a round without points has no winner. */
+function roundWins(list, ended) {
+  const no = roundOf(list), rounds = [];
+  for (let i = 0; i < (ended ? no : no - 1); i++) {
+    const pts = p => i < no - 1 ? p.past[i] || 0 : p.t.sum, top = Math.max(0, ...list.map(pts));
+    rounds.push({ no: i + 1, top, won: top ? list.filter(p => pts(p) === top) : [] });
+  }
+  return rounds;
+}
+function winsEl(list, ended) {
+  const rounds = roundWins(list, ended); if (!rounds.length || list.length < 2) return null;
+  const all = list.map(p => ({ p, n: rounds.filter(x => x.won.includes(p)).length }));
+  const dot = p => h("i", { class: "sc-dot", style: "background:" + p.color });
+  return h("section", { class: "card stack k-wins" }, h("h2", { class: "h2" }, "Rundensiege"),
+    all.length === 2 ? h("p", { class: "k-duel" }, h("span", null, dot(all[0].p), all[0].p.name), h("b", null, all[0].n + ":" + all[1].n), h("span", null, dot(all[1].p), all[1].p.name))
+      : h("p", { class: "k-many" }, all.sort((a, b) => b.n - a.n).map(x => h("span", null, dot(x.p), x.p.name, h("b", null, x.n)))),
+    h("ul", { class: "k-won" }, rounds.map(x => h("li", null, h("span", null, "Runde " + x.no), h("span", null, x.won.length ? x.won.map(p => p.name).join(", ").replace(/, ([^,]*)$/, " und $1") + " (" + ptsLabel(x.top) + ")" : "ohne Punkte")))));
+}
 /* The points of all players at a glance, stays visible above the sheet */
 const stripEl = (list, me) => h("div", { class: "k-strip", role: "group", "aria-label": "Gesamtpunkte" }, byPlace(list).map(p => h("div", { class: p.id === me ? "me" : null }, h("span", null, h("i", { class: "sc-dot", style: "background:" + p.color }), p.name), p.lines ? p.lines.map(([l, v]) => h("span", { class: "k-line" }, l, h("b", null, v))) : h("b", null, p.total), p.sub ? h("small", null, p.sub) : null)));
 
@@ -2003,13 +2032,13 @@ function renderGamePlay() {
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Mitspieler"), h("ul", { class: "team-list" }, list.map(p => h("li", { class: "team-row" }, h("i", { class: "team-dot", style: "background:" + p.color }), p.id === me.id ? h("b", null, p.name) : p.name)))),
     h("div", null, h("button", { class: "btn", onclick: () => { game.rename = true; game.name = me.name; render(); } }, "Namen ändern")));
   else {
-    if (live.phase === "ended") main.append(h("h1", { class: "h1" }, me.place === 1 ? (roundOf(list) > 1 ? "Platz 1" : "Gewonnen!") : "Platz " + me.place), h("p", { class: "muted" }, winnerText(list) + ". Startet noch eine Runde, erscheint hier dein neuer Block."), nextBtn || "", h("section", { class: "card" }, rankEl(list, me.id)));
+    if (live.phase === "ended") main.append(h("h1", { class: "h1" }, me.place === 1 ? (roundOf(list) > 1 ? "Platz 1" : "Gewonnen!") : "Platz " + me.place), h("p", { class: "muted" }, winnerText(list) + ". Startet noch eine Runde, erscheint hier dein neuer Block."), nextBtn || "", h("section", { class: "card" }, rankEl(list, me.id)), winsEl(list, true) || "");
     else if (e && e.failed && Object.keys(e.pend).length) main.append(h("p", { class: "banner", role: "status" }, "Gerade keine Verbindung. Deine Einträge sind auf dem Handy gespeichert und werden übertragen, sobald sie wieder da ist."));
     /* from the second round on: points of this round and of all rounds */
     const no = roundOf(list);
     if (on) main.append(stripEl(no > 1 ? list.map(p => Object.assign({}, p, { lines: [["Runde " + no, p.t.sum], ["Gesamt", p.total]] })) : list, me.id));
     main.append(boardEl(me.id, me.s, live.rule, on));
-    if (on) main.append(rule, h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Zwischenstand"), rankEl(list, me.id)));
+    if (on) main.append(rule, h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Zwischenstand"), rankEl(list, me.id)), winsEl(list, false) || "");
   }
   const was = $(".k-strip"), left = was ? was.scrollLeft : 0;
   app.replaceChildren(topBar(null, null, pill), main);
