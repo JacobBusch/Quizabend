@@ -34,7 +34,7 @@
   --danger:#FF7E89; color-scheme:dark;
 }
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-html:has(.k-strip){scroll-padding-top:calc(env(safe-area-inset-top,0px) + 130px)}
+html:has(.k-strip){scroll-padding-top:calc(env(safe-area-inset-top,0px) + 155px)}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
@@ -620,6 +620,13 @@ button.w-row:hover{background:var(--surface2)}
   --accent:#E9B08C; --accent-ink:#2A1A10; --ok:#86CFA0; --ok-bg:#1D3A2D; --warn:#EBC07C; --warn-bg:#38301F;
   --danger:#F0939A; --stage:#1D2D2A;
 }
+.k-strip .k-line{display:flex;justify-content:space-between;align-items:baseline;gap:10px;color:var(--muted);overflow:visible}
+.k-strip .k-line b{color:var(--ink)}
+/* one line, so that the strip below keeps its place */
+.k-pill{flex-wrap:nowrap;min-width:0}
+.k-pill .pl-team{min-width:0}
+.k-pill .btn{flex:none;min-height:36px;padding:4px 8px}
+@media (max-width:430px){.bar:has(.k-pill .btn) .logo{font-size:0}}
 .k-strip small{display:block;color:var(--muted);font-size:.8rem;white-space:nowrap}
 .p-steps{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px;margin-top:7px}
 .p-steps i{height:7px;border-radius:3px;background:var(--surface2)}
@@ -1797,7 +1804,7 @@ const rankEl = (list, me) => h("ol", { class: "pl-rank" }, byPlace(list).map(p =
 const winnerText = list => { const w = list.filter(p => p.place === 1).map(p => p.name); const n = roundOf(list), many = w.length > 1, who = w.join(", ").replace(/, ([^,]*)$/, " und $1");
   return n > 1 ? "Nach " + n + " Runden " + (many ? "liegen " : "liegt ") + who + " vorn" : who + (many ? " gewinnen" : " gewinnt"); };
 /* The points of all players at a glance, stays visible above the sheet */
-const stripEl = (list, me) => h("div", { class: "k-strip", role: "group", "aria-label": "Gesamtpunkte" }, byPlace(list).map(p => h("div", { class: p.id === me ? "me" : null }, h("span", null, h("i", { class: "sc-dot", style: "background:" + p.color }), p.name), h("b", null, p.total), p.sub ? h("small", null, p.sub) : null)));
+const stripEl = (list, me) => h("div", { class: "k-strip", role: "group", "aria-label": "Gesamtpunkte" }, byPlace(list).map(p => h("div", { class: p.id === me ? "me" : null }, h("span", null, h("i", { class: "sc-dot", style: "background:" + p.color }), p.name), p.lines ? p.lines.map(([l, v]) => h("span", { class: "k-line" }, l, h("b", null, v))) : h("b", null, p.total), p.sub ? h("small", null, p.sub) : null)));
 
 /* ---- Host: list of games ---- */
 const PHASES = { lobby: "Anmeldung offen", running: "läuft", ended: "beendet" };
@@ -1990,7 +1997,7 @@ function renderGamePlay() {
       list.length && !game.rename ? h("p", { class: "muted" }, "Schon dabei: " + list.map(p => p.name).join(", ")) : "");
     app.replaceChildren(topBar(null, null, host), main); return;
   }
-  const pill = h("span", { class: "row" }, h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name), host);
+  const pill = h("span", { class: "row k-pill" }, h("span", { class: "pl-team", style: "--c:" + me.color + ";--ci:" + inkOn(me.color) }, me.name), host);
   const e = game.entries.get(me.id), rule = K_RULES[live.rule] ? h("p", { class: "note" }, K_RULES[live.rule] + ".") : "";
   if (live.phase === "lobby") main.append(h("h1", { class: "h1" }, "Du bist dabei, " + me.name + "!"), h("p", { class: "muted" }, live.kind === "slf" ? "Gleich geht es los. Dann erscheint hier der erste Buchstabe, und alle schreiben sofort." : live.kind === "doko" ? "Gleich geht es los. Hier siehst du dann, wer gibt und wie es steht." : live.kind === "nimmt" ? "Gleich geht es los. Hier trägst du dann am Ende jeder Runde deine Hornochsen ein." : live.kind === "wizard" ? "Gleich geht es los. Hier sagst du dann deine Stiche an." : live.kind !== "kniffel" ? "Gleich geht es los. Hier trägst du dann am Ende jeder Runde ein, was bei dir übrig ist." : "Gleich geht es los. Dein Block erscheint hier, sobald die Partie startet."), rule,
     h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Mitspieler"), h("ul", { class: "team-list" }, list.map(p => h("li", { class: "team-row" }, h("i", { class: "team-dot", style: "background:" + p.color }), p.id === me.id ? h("b", null, p.name) : p.name)))),
@@ -1998,7 +2005,9 @@ function renderGamePlay() {
   else {
     if (live.phase === "ended") main.append(h("h1", { class: "h1" }, me.place === 1 ? (roundOf(list) > 1 ? "Platz 1" : "Gewonnen!") : "Platz " + me.place), h("p", { class: "muted" }, winnerText(list) + ". Startet noch eine Runde, erscheint hier dein neuer Block."), nextBtn || "", h("section", { class: "card" }, rankEl(list, me.id)));
     else if (e && e.failed && Object.keys(e.pend).length) main.append(h("p", { class: "banner", role: "status" }, "Gerade keine Verbindung. Deine Einträge sind auf dem Handy gespeichert und werden übertragen, sobald sie wieder da ist."));
-    if (on) main.append(stripEl(list, me.id));
+    /* from the second round on: points of this round and of all rounds */
+    const no = roundOf(list);
+    if (on) main.append(stripEl(no > 1 ? list.map(p => Object.assign({}, p, { lines: [["Runde " + no, p.t.sum], ["Gesamt", p.total]] })) : list, me.id));
     main.append(boardEl(me.id, me.s, live.rule, on));
     if (on) main.append(rule, h("section", { class: "card stack" }, h("h2", { class: "h2" }, "Zwischenstand"), rankEl(list, me.id)));
   }
